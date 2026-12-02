@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embedded Devices · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="embedded">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Embedded devices &amp; I/O peripherals</h1>
+<p class="lead">L2 Embedded Devices I · L3 Embedded Devices II · HW1 Q1–Q3</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="embedded"></div>
+
+<h2>Embedded systems</h2>
+<p>An embedded system is a <b>purpose-built hardware + software system for a specific, dedicated application</b>. That means it must minimise <b>cost, size and energy</b>, so it is <b>resource-constrained</b>.</p>
+
+<h3 class="toc-item">MCU vs MPU</h3>
+<div class="table-wrap"><table>
+<tr><th></th><th>Microcontroller (MCU)</th><th>Microprocessor (MPU)</th></tr>
+<tr><td>Use case</td><td>Application-specific, low power, low latency (real-time)</td><td>General-purpose, strong processing, balanced power</td></tr>
+<tr><td>Architecture</td><td>Single chip: processor + memory + I/O</td><td>Needs external components (RAM, storage, I/O); multi-core, high clock, advanced ISA, heterogeneous (big.LITTLE)</td></tr>
+<tr><td>Software</td><td>Bare-metal or RTOS</td><td>Full OS</td></tr>
+<tr><td>Optimised for</td><td>Latency</td><td>Throughput</td></tr>
+<tr><td>Typical memory</td><td>On-chip flash (usually), specialised peripherals</td><td>On-chip cache, no peripherals</td></tr>
+<tr><td>Examples</td><td>Thermometer, coffee maker, washing machine</td><td>Desktop, laptop, server</td></tr>
+</table></div>
+
+<h3 class="toc-item">Computer architecture</h3>
+<div class="cols-2">
+<div class="card"><h3>von Neumann</h3>Instructions and data share <b>one memory</b> and <b>one set of address/data buses</b>. Simple, but instruction and data fetches compete for the bus (the “von Neumann bottleneck”).</div>
+<div class="card"><h3>Harvard</h3>Separate memories <b>and two sets of buses</b> for instructions and data, which gives <b>greater memory bandwidth</b>. Named after the Harvard Mark I. <b>The ESP32's Xtensa LX6 is Harvard.</b></div>
+<div class="card"><h3>RISC</h3>Compact, uniform instructions, so pipelining is easy and compilers can optimise well. More lines of code, so a larger memory footprint. Examples: ARM Cortex-A/M, RISC-V, Xtensa. <b>Most microcontrollers.</b></div>
+<div class="card"><h3>CISC</h3>Many addressing modes and long instructions, so <b>high code density</b>. Embedded use often needs hand-optimised assembly. Example: Intel x86. Rare in MCUs.</div>
+</div>
+<p>Registers in the processor: the <b>program counter (PC)</b>, the <b>instruction register (IR)</b> and the general-purpose registers. The processor fetches instructions from memory. Separating the processor from memory is what makes a computer programmable.</p>
+
+<h3 class="toc-item">ESP32 integration levels</h3>
+<div class="table-wrap"><table>
+<tr><th>Level</th><th>What</th><th>Size / cost</th></tr>
+<tr><td>0. IP core</td><td>Xtensa 32-bit LX6 (Cadence Tensilica). RISC, Harvard, 4 GB address space for both the data and instruction buses, 240 MHz, <b>2 cores</b> (protocol core + application core)</td><td>—</td></tr>
+<tr><td>1. SoC</td><td>ESP32-D0WD chip (Espressif, TSMC 40 nm)</td><td>5×5 mm, ~1 USD</td></tr>
+<tr><td>2. SoM</td><td>ESP32-WROVER-B module: + 4 MB SPI flash, 8 MB PSRAM, 40 MHz crystal, PCB antenna</td><td>31.4×18 mm, ~5 USD</td></tr>
+<tr><td>3. Dev board</td><td>MakePython ESP32 board: + 1.3" OLED, USB</td><td>70×32.6 mm, ~15 USD</td></tr>
+</table></div>
+<p>Pins: SoC 49, WROVER 39, MakePython 32. Pins can be reused (multiplexed). Peripherals: GPIO, ADC, DAC, SD/SDIO/MMC, <b>3× UART, 2× I2C, 4× SPI</b>, I2S, PWM, plus Wi-Fi/BT, a crypto accelerator, a Hall sensor, 1 Kb eFuse, and an RTC with a ULP co-processor.</p>
+
+<h2>Memory</h2>
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Volatile?</th><th>Speed</th><th>Notes / typical use</th></tr>
+<tr><td>SRAM</td><td>Yes</td><td>Very fast</td><td>6 transistors per bit, no refresh. Caches and registers. Lower active power, higher standby leakage. Lower density, more expensive.</td></tr>
+<tr><td>DRAM</td><td>Yes</td><td>Fast</td><td>1 transistor + 1 capacitor per bit. The capacitor leaks, so it needs <b>periodic refresh</b> (hence “dynamic”). Main memory. Higher density, lower standby leakage, more active power because of refresh.</td></tr>
+<tr><td>PSRAM</td><td>Yes</td><td>Moderate</td><td>DRAM with a built-in self-refresh circuit, so it <b>behaves like SRAM</b>. Used for expanded storage in IoT and mobile.</td></tr>
+<tr><td>NVRAM (e.g. FeRAM)</td><td>No</td><td>—</td><td>Non-volatile RAM. Smart cards, RFID.</td></tr>
+<tr><td>ROM / PROM</td><td>No</td><td>Slow</td><td>Firmware</td></tr>
+<tr><td>EEPROM</td><td>No</td><td>Moderate</td><td>Erasable at <b>byte level</b>. Config data and settings.</td></tr>
+<tr><td>Flash</td><td>No</td><td>—</td><td>High speed and density, but a <b>larger erase block</b> than EEPROM.</td></tr>
+</table></div>
+
+<h3 class="toc-item">ESP32 memory</h3>
+<ul>
+<li><b>Embedded:</b> 448 KB ROM (ROM0 384K + ROM1 64K) · 520 KB SRAM (SRAM0 192K + SRAM1 128K + SRAM2 200K) · 8 KB RTC FAST + 8 KB RTC SLOW SRAM · <b>no on-chip flash</b></li>
+<li><b>External (via QSPI):</b> up to 16 MB flash + 8 MB off-chip SRAM (PSRAM)</li>
+<li>Address map: data bus at <code>0x3FF8_0000…</code>, instruction bus at <code>0x4000_0000…</code>, RTC SLOW at <code>0x5000_0000</code> (data and instruction).</li>
+</ul>
+<div class="formula">bandwidth = bus width × clock
+internal SRAM: 32 bit × 240 MHz = 7680 Mbit/s = <b>960 MB/s</b>
+QSPI flash/PSRAM: 4 bit × 80 MHz = 320 Mbit/s = <b>40 MB/s</b>   (24× slower)</div>
+<p><b>How to bridge the speed gap? Cache.</b> Code that isn't placed in IRAM/RTC lives in flash and is mapped by the flash MMU at <code>0x400D0000–0x40400000</code>. Accesses are transparently cached in <b>two 32 KB blocks of SRAM0</b> (<code>0x40070000–0x40080000</code>), so the CPU doesn't feel the slow flash.</p>
+
+<div class="lab" id="lab-bw">
+  <div class="lab-title">Memory bandwidth calculator</div>
+  <div class="controls">
+    <label>Bus width (bits)<input type="number" id="bw-w" value="32"></label>
+    <label>Clock (MHz)<input type="number" id="bw-f" value="240"></label>
+  </div>
+  <div class="output" id="bw-out"></div>
+</div>
+
+<h2>Serial I/O peripherals</h2>
+<h3 class="toc-item">Preliminaries</h3>
+<ul>
+<li><b>Simplex</b>: one direction only (TV/radio broadcast). <b>Half-duplex</b>: both directions, but not at the same time (walkie-talkie). <b>Full-duplex</b>: both at once (phone call).</li>
+<li><b>Serial</b> (one bit at a time) has replaced parallel for most links. It needs fewer wires and avoids clock skew between lines.</li>
+</ul>
+
+<h3 class="toc-item">UART</h3>
+<ul>
+<li>Point-to-point, <b>full-duplex</b>, <b>asynchronous</b> (no clock line): Tx of A → Rx of B, and Rx of A ← Tx of B.</li>
+<li>Both sides must agree beforehand on the <b>baud rate</b> (4800, 9600, 19200, 57600, <b>115200</b>), data length, parity and stop bits.</li>
+<li>Frame: <b>start bit (0)</b> · <b>5–9 data bits</b> (usually LSB first) · optional <b>parity bit</b> · <b>stop bit(s) (1)</b>. The line idles <b>high</b>.</li>
+<li>Pros: simple, widely supported, no clock. Cons: only one-to-one, strict pre-agreement needed.</li>
+<li>Uses: serial console and debugging, PLCs, GPS and Bluetooth modules.</li>
+</ul>
+<div class="callout exam"><span class="label">Exam pattern (HW1 Q1)</span>
+Draw the frame for a character. Method: ASCII → binary → <b>reverse if LSB first</b> → count the 1s → parity (even: make the total number of 1s even) → frame = <code>0 | data | P | 1</code> with idle high either side. For 'a' (97 = <code>1100001</code>, 7-bit, even parity), LSB first gives <code>1000011</code>, three 1s → P = 1, so the frame is <code>0 1000011 1 1</code>.</div>
+
+<div class="lab" id="lab-uart">
+  <div class="lab-title">UART frame builder</div>
+  <div class="controls">
+    <label>Character or number<input type="text" id="u-char" value="a" style="width:90px"></label>
+    <label>Data bits<select id="u-bits"><option>5</option><option>6</option><option selected>7</option><option>8</option><option>9</option></select></label>
+    <label>Parity<select id="u-par"><option value="none">none</option><option value="even" selected>even</option><option value="odd">odd</option></select></label>
+    <label>Bit order<select id="u-order"><option value="lsb" selected>LSB first</option><option value="msb">MSB first</option></select></label>
+    <label>Stop bits<select id="u-stop"><option selected>1</option><option>2</option></select></label>
+    <label>Baud (bit/s)<input type="number" id="u-baud" value="115200"></label>
+  </div>
+  <div id="u-wave"></div>
+  <div class="output" id="u-out"></div>
+</div>
+
+<h3 class="toc-item">I²C (Inter-Integrated Circuit)</h3>
+<ul>
+<li>Philips (now NXP), 1982. <b>Synchronous, multi-master, multi-slave, packet-switched</b> serial bus. The design goal was simplicity and low cost.</li>
+<li><b>2 wires</b>: SDA (data) and SCL (clock). <b>Open-drain, so pull-up resistors are needed.</b> Data is read while SCL is high, so SDA must be stable during SCL high.</li>
+<li>Speeds: <b>100 kbps</b> (standard), <b>400 kbps</b> (fast), <b>5 Mbps</b> (ultra-fast mode).</li>
+<li>Transaction: START → <b>7-bit address + R/W bit</b> → <b>ACK</b> from slave → data byte(s), <b>each followed by ACK</b> → STOP. 10-bit addressing is also possible.</li>
+<li>Pros: only 2 lines, many devices on one bus, synchronous. Cons: slower than SPI, short distance (on-board), <b>no built-in error checking</b>, possible address conflicts.</li>
+<li>Uses: low-speed ADC/DAC, small OLED/LCD (the MakePython OLED), RTC, NVRAM, sensor configuration.</li>
+</ul>
+<div class="callout exam"><span class="label">Exam pattern (HW1 Q2)</span>
+Count clock cycles: address phase = 7 + 1 (R/W) + 1 (ACK) = <b>9</b>, sent once. Each data byte = 8 + 1 (ACK) = <b>9</b>. For 10 bytes: 9 + 10×9 = <b>99 cycles</b> → at 100 kHz, <b>0.99 ms</b>. (HW1 did not count START/STOP. State your assumption.)</div>
+
+<div class="lab" id="lab-i2c">
+  <div class="lab-title">I²C transaction timing</div>
+  <div class="controls">
+    <label>Addressing<select id="i-mode"><option value="7" selected>7-bit</option><option value="10">10-bit</option></select></label>
+    <label>Slave address (hex)<input type="text" id="i-addr" value="3C" style="width:70px"></label>
+    <label>R/W<select id="i-rw"><option value="0" selected>Write (0)</option><option value="1">Read (1)</option></select></label>
+    <label>Data bytes<input type="number" id="i-n" value="10" min="0"></label>
+    <label>First data byte (hex)<input type="text" id="i-data" value="A5" style="width:60px"></label>
+    <label>SCL (Hz)<input type="number" id="i-f" value="100000"></label>
+    <label class="inline"><input type="checkbox" id="i-ss"> count START + STOP as 1 cycle each</label>
+  </div>
+  <div id="i-wave"></div>
+  <div class="output" id="i-out"></div>
+</div>
+
+<h3 class="toc-item">SPI (Serial Peripheral Interface)</h3>
+<ul>
+<li>Motorola, 1980. <b>Synchronous, full-duplex, single master</b>. Used for speed (≥10 Mbps, no hard top speed).</li>
+<li><b>4 wires</b>: SCLK, MOSI (master out slave in), MISO (master in slave out), CS/SS (chip select, <b>active low</b>). Transmission starts when CS goes low.</li>
+<li><b>No ACK</b> and no built-in error checking. Dual and Quad SPI are half-duplex variants (QSPI connects the ESP32 to its flash and PSRAM).</li>
+<li>Multiple slaves: <b>regular mode</b> uses one CS per slave. <b>Daisy chain</b> shares one CS: master MOSI → SDI1, SDO1 → SDI2, …, last SDO → master MISO. Example: LED drivers.</li>
+<li>Pros: fast, full-duplex, simple, separate CS per slave. Cons: more pins than I²C, no ACK or error check, scales poorly with many slaves.</li>
+<li>Uses: SD cards, LCDs, sensors, memory, MCU-to-MCU.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Mode</th><th>CPOL</th><th>CPHA</th><th>Clock idle</th><th>Sample on</th><th>Shift out on</th></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>Low</td><td>Rising</td><td>Falling</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>Low</td><td>Falling</td><td>Rising</td></tr>
+<tr><td>2</td><td>1</td><td>0</td><td>High</td><td>Falling</td><td>Rising</td></tr>
+<tr><td>3</td><td>1</td><td>1</td><td>High</td><td>Rising</td><td>Falling</td></tr>
+</table></div>
+<p class="small muted">Memory aid: CPHA = 0 samples on the <i>leading</i> (first) clock edge, CPHA = 1 samples on the <i>trailing</i> (second) edge. CPOL sets the idle level, which decides whether the leading edge is rising or falling.</p>
+
+<div class="lab" id="lab-spi">
+  <div class="lab-title">SPI single transfer, any mode</div>
+  <div class="controls">
+    <label>MOSI byte (hex)<input type="text" id="s-mosi" value="A5" style="width:60px"></label>
+    <label>MISO byte (hex)<input type="text" id="s-miso" value="BA" style="width:60px"></label>
+    <label>Mode<select id="s-mode"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Bit order<select id="s-order"><option value="msb" selected>MSB first</option><option value="lsb">LSB first</option></select></label>
+  </div>
+  <div id="s-wave"></div>
+  <div class="output" id="s-out"></div>
+</div>
+
+<div class="lab" id="lab-daisy">
+  <div class="lab-title">SPI daisy chain (HW1 Q3 style, mode 0)</div>
+  <div class="controls">
+    <label>Frames (hex, comma separated)<input type="text" id="d-frames" value="A,5" style="width:120px"></label>
+    <label>Bits per frame<input type="number" id="d-bits" value="4" min="1" max="16"></label>
+    <label>Bit order<select id="d-order"><option value="lsb" selected>LSB first</option><option value="msb">MSB first</option></select></label>
+    <label>Slave 1 behaviour<select id="d-delay"><option value="full" selected>Store whole frame (shift register = frame length)</option><option value="1">1-bit pass-through</option></select></label>
+    <label>Extra clocks after frames<input type="number" id="d-extra" value="4" min="0"></label>
+  </div>
+  <div id="d-wave"></div>
+  <div class="output" id="d-out"></div>
+</div>
+
+<h3 class="toc-item">CAN (Controller Area Network)</h3>
+<ul>
+<li>Developed by <b>Bosch</b> to connect car <b>ECUs</b> (engine control, airbags, audio…). <b>Robust, multi-master, asynchronous</b> (no clock line). An ECU broadcasts and the others decide whether to use or ignore the message.</li>
+<li><b>PHY:</b> twisted pair, CAN-High and CAN-Low, with <b>differential signalling</b>. Dominant (logic 0): CANH ≈ 3.5 V, CANL ≈ 1.5 V (difference ≈ 2 V). Recessive (logic 1): both ≈ 2.5 V (difference ≈ 0). Taking the difference makes it immune to <b>ground shifts</b> and <b>electrical noise</b>, because both wires shift together.</li>
+<li>No standard connector: DB9 (CANopen), OBD2, J1939, M12, contactless adapters.</li>
+<li><b>Bit timing:</b> <i>hard synchronisation</i> on the first recessive→dominant edge (start of frame), then <i>resynchronisation</i> on recessive→dominant edges during the frame.</li>
+<li><b>Link layer:</b> the identifier is both the <b>message ID</b> and the <b>bus-access priority</b>. Smaller ID = higher priority. The priority belongs to the <b>message</b>, not the device.</li>
+<li><b>Bus arbitration:</b> the bus is a <b>wired-AND</b>, so 0 (dominant) overwrites 1. Each transmitter compares the bus with what it sent, bit by bit. If it sent 1 but sees 0, it lost and switches to listening. The smallest ID wins without any collision and transmits its data. The losers retry in the next round.</li>
+<li>Higher-layer protocol: <b>OBD2</b> reads diagnostic trouble codes (DTCs) and real-time data such as RPM and fuel level.</li>
+</ul>
+<div class="lab" id="lab-can">
+  <div class="lab-title">CAN bus arbitration simulator</div>
+  <div class="controls">
+    <label>IDs (binary or 0x hex, comma separated)<input type="text" id="c-ids" value="11111101, 11010110, 11011011" style="width:300px"></label>
+    <label>ID length (bits)<input type="number" id="c-len" value="8" min="1" max="29"></label>
+  </div>
+  <div id="c-out"></div>
+</div>
+
+<h3 class="toc-item">PWM (Pulse Width Modulation)</h3>
+<ul>
+<li>A way to make an “analog” level (motor speed, LED brightness) from a digital pin, because the board has no sliding resistors. Think of a tap switched on and off: the <b>duty cycle</b> is the fraction of each period that the signal is ON.</li>
+<li><b>V<sub>out</sub> = V<sub>in</sub> × duty cycle</b> (average voltage).</li>
+<li>Compared with an analog (resistive) voltage controller: <b>higher power efficiency, faster response, simpler circuits</b>.</li>
+</ul>
+<div class="lab" id="lab-pwm">
+  <div class="lab-title">PWM average voltage</div>
+  <div class="controls">
+    <label>V<sub>in</sub> (V)<input type="number" id="p-vin" value="3.3" step="0.1"></label>
+    <label>Duty (%) <input type="range" id="p-duty" min="0" max="100" value="25"></label>
+    <label>Frequency (Hz)<input type="number" id="p-f" value="1000"></label>
+    <label>Target V<sub>out</sub> (V)<input type="number" id="p-target" value="1.2" step="0.1"></label>
+  </div>
+  <div id="p-wave"></div>
+  <div class="output" id="p-out"></div>
+</div>
+
+<h2>Summary comparison</h2>
+<div class="table-wrap"><table>
+<tr><th></th><th>UART</th><th>I²C</th><th>SPI</th><th>CAN</th></tr>
+<tr><td>Clock</td><td>Async (agree on baud)</td><td>Sync (SCL)</td><td>Sync (SCLK)</td><td>Async (resync on edges)</td></tr>
+<tr><td>Wires</td><td>2 (Tx, Rx) + GND</td><td>2 (SDA, SCL)</td><td>4 (SCLK, MOSI, MISO, CS)</td><td>2 (CANH, CANL) differential</td></tr>
+<tr><td>Topology</td><td>Point-to-point</td><td>Multi-master, multi-slave bus</td><td>Single master, many slaves</td><td>Multi-master broadcast bus</td></tr>
+<tr><td>Selecting a device</td><td>— (one-to-one)</td><td>Address (7/10-bit)</td><td>Chip-select pin</td><td>Message ID (content-addressed)</td></tr>
+<tr><td>Duplex</td><td>Full</td><td>Half</td><td>Full</td><td>Half</td></tr>
+<tr><td>ACK</td><td>No (optional parity)</td><td>Yes, per byte</td><td>No</td><td>Yes (ACK slot) + CRC</td></tr>
+<tr><td>Speed</td><td>~115.2 kbps typical</td><td>100 k / 400 k / 5 M</td><td>10 M+</td><td>up to 1 Mbps (CAN FD faster)</td></tr>
+</table></div>
+<p class="small muted">The CAN ACK slot/CRC, CAN speeds and I²C half-duplex entries come from general knowledge, not the slides <span class="badge-extra">Extra</span>.</p>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Parity</b> detects only an <i>odd</i> number of flipped bits. Two flipped bits go unnoticed, which is why CAN uses a 15-bit CRC.</li>
+<li>UART receivers usually <b>oversample at 16×</b> the baud rate and sample in the middle of each bit, which tolerates about ±2–3% baud mismatch.</li>
+<li>I²C extras: <b>clock stretching</b> (a slow slave holds SCL low), <b>repeated START</b> (write a register address, then read without releasing the bus), and NACK on the last byte of a read.</li>
+<li>CAN uses <b>bit stuffing</b>: after 5 identical bits, a complementary bit is inserted so there are enough edges for resynchronisation. CAN FD raises the data-phase rate (up to ~8 Mbps) and the payload (64 B).</li>
+<li>SPI throughput ≈ f<sub>SCLK</sub> × lanes (1 for standard, 2 for dual, 4 for quad). The 40 MB/s ESP32 QSPI figure is 4 lanes × 80 MHz / 8.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/embedded.js"></script>
+</body>
+</html>

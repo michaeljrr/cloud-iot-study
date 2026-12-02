@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Containers &amp; Docker · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="containers">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Containers &amp; Docker</h1>
+<p class="lead">L7 Container Fundamentals I · L8 Docker Image · L9 Docker Container · L10 Docker Container II · hands-on: <code>labs/docker-basics</code></p>
+<div class="meta-row" data-progress></div>
+<div data-practice="containers"></div>
+
+<h2>Why containers?</h2>
+<p>Modern systems have become complex (many services, many dependencies) and must be <b>migrated between environments</b> (laptop → test → cloud). Docker applied the idea of the <b>shipping container</b> to software packaging: a standard box that any ship, crane or truck can handle.</p>
+<p>A container is <b>lightweight</b> (smaller footprint than a VM), <b>portable</b> (build once, run anywhere) and <b>self-contained</b> (application + dependencies).</p>
+
+<div class="table-wrap"><table>
+<tr><th></th><th>Container</th><th>Virtual machine</th></tr>
+<tr><td>OS</td><td><b>Same (host) kernel</b>. May include OS <i>user space</i></td><td>Different kernels (each VM has a guest OS)</td></tr>
+<tr><td>Startup / scaling</td><td>Fast</td><td>Slow</td></tr>
+<tr><td>Size</td><td>Small</td><td>Large</td></tr>
+<tr><td>Density</td><td>High</td><td>Low</td></tr>
+<tr><td>Isolation</td><td>Lower, but sufficient</td><td>High</td></tr>
+</table></div>
+<ul>
+<li><b>Lightweight</b>: containers share the host kernel and use a <b>copy-on-write</b> filesystem.</li>
+<li><b>Portable</b>: the <b>image is the unit of deployment</b>. It packages code, runtime, dependencies and system libraries.</li>
+<li><b>Self-contained</b>: each container has a private, isolated view of OS constructs and can be deployed on its own. That isolation rests on two Linux features: <b>namespaces</b> (isolation) and <b>control groups</b> (resource limits).</li>
+<li>Containers are the foundation of <b>microservices</b>: each service does one well-defined task, is built, tested, deployed and scaled independently, runs in its own process, and talks to others through APIs.</li>
+</ul>
+
+<h2>Container ecosystem</h2>
+<div class="cols-2">
+<div class="card"><h3>Core technologies</h3><ul>
+<li><b>Container specifications</b>: the <b>OCI</b> (Open Container Initiative) <i>runtime spec</i> and <i>image format spec</i> keep Docker, CoreOS and others compatible</li>
+<li><b>Container runtimes</b>: the actual execution environment (like a JRE for Java), e.g. runc, containerd</li>
+<li><b>Management tools</b>: a CLI over the runtime (like the <code>java</code> command), e.g. the docker CLI</li>
+<li><b>Definition tools</b>: define the content and attributes of containers, e.g. the <b>Dockerfile / Docker image</b> (and rkt images)</li>
+<li><b>Registries</b>: store and share images (Docker Hub)</li>
+<li><b>Container OS</b>: minimal OSs for running containers, with a smaller footprint and faster boot</li></ul></div>
+<div class="card"><h3>Platform technologies</h3><ul>
+<li><b>Orchestration engines</b> (Kubernetes): make microservices dynamic, highly available and scalable. They handle container management, scheduling, cluster definition and service discovery.</li>
+<li><b>Container management platforms</b>: manage the orchestration engines themselves, e.g. <b>Rancher</b> managing Kubernetes clusters</li>
+<li><b>Container-based PaaS</b>: develop, deploy and manage apps in a microservices environment</li></ul></div>
+</div>
+<p>Docker architecture: the <b>docker CLI (client)</b> → the <b>Docker daemon</b> (dockerd) → a <b>runtime</b>. Images are pulled from a <b>registry</b> (Docker Hub). A <b>Dockerfile</b> builds an <b>image</b>, and an image runs as a <b>container</b>.</p>
+
+<h2>Docker images</h2>
+<ul>
+<li>A Docker image is a <b>read-only template</b> for creating containers. You can (1) build one <b>from scratch</b>, (2) <b>pull</b> a pre-built image, or (3) build a <b>new image on top of an existing one</b>.</li>
+<li><code>docker pull hello-world</code> → <code>docker images</code> (name and tag/version) → <code>docker run hello-world</code>.</li>
+<li>A <b>base image</b> is (1) built <b>from scratch</b> and (2) meant to be extended. <code>hello-world</code> is a base image built <code>FROM scratch</code>. More commonly a base image is a Linux distro such as <code>docker pull centos</code>, which is large because it includes user space.</li>
+</ul>
+<h3 class="toc-item">Kernel space vs user space</h3>
+<ul>
+<li>Linux = <b>kernel space (bootfs)</b> + <b>user space (rootfs)</b>. A container image contains only the <b>rootfs</b>.</li>
+<li>Distros differ in their <b>rootfs</b> (Ubuntu uses <code>apt</code>, CentOS uses <code>yum</code>), not in bootfs. So Docker can run several distros on one host at the same time.</li>
+<li>A CentOS 8 container on a host with kernel 6.2.0-26 reports kernel <b>6.2.0-26</b>, not CentOS's usual 4.x. <b>A container cannot upgrade the kernel.</b></li>
+</ul>
+<h3 class="toc-item">Layers and copy-on-write</h3>
+<ul>
+<li>Images are built in <b>layers</b>, e.g. <code>FROM debian</code> → install emacs → install apache2 → <code>CMD bash</code>.</li>
+<li>Why layers? <b>Resource sharing</b>: many images reuse the same base, and Docker keeps <b>one copy</b> of the base on disk and in memory.</li>
+<li>Images are read-only, so each container gets a thin <b>writable container layer</b> on top. Files are copied up into it only when they are modified: <b>copy-on-write</b>. The container stores only its changes.</li>
+<li>If two layers have the same path (e.g. <code>/a</code>), lookups go <b>top to bottom</b>, so the <b>upper layer wins</b>.</li>
+</ul>
+
+<div class="lab" id="lab-layers">
+  <div class="lab-title">Layer stack &amp; copy-on-write explorer</div>
+  <div class="controls">
+    <label>Container action<select id="l-act">
+      <option value="read">Read /etc/os-release (exists only in base)</option>
+      <option value="readconf" selected>Read /etc/apache2/apache2.conf (in apache layer)</option>
+      <option value="write">Modify /etc/apache2/apache2.conf</option>
+      <option value="new">Create /data/log.txt</option>
+      <option value="del">Delete /usr/bin/emacs</option>
+      <option value="dup">Read /a (exists in two layers)</option>
+    </select></label>
+  </div>
+  <div id="l-out"></div>
+</div>
+
+<h2>Building images</h2>
+<div class="cols-2">
+<div class="card"><h3>Method 1: <code>docker commit</code></h3><ol>
+<li>Run a container: <code>docker run -it ubuntu</code></li>
+<li>Modify it: <code>apt-get update &amp;&amp; apt-get install -y vim</code></li>
+<li>Save it: <code>docker commit &lt;container&gt; &lt;new-image&gt;</code></li></ol>
+<b>Not recommended</b>: manual and error-prone, and the image is <b>hard to audit</b> for malicious contents. It does show how images are constructed.</div>
+<div class="card"><h3>Method 2: Dockerfile (preferred)</h3>
+<pre><code>FROM ubuntu
+RUN apt-get update &amp;&amp; apt-get install -y vim
+CMD ["bash"]</code></pre>
+<code>docker build -t myimage .</code> Reproducible and auditable.</div>
+</div>
+<div class="table-wrap"><table>
+<tr><th>Instruction</th><th>Meaning</th></tr>
+<tr><td><code>RUN</code></td><td>Runs at <b>build</b> time, typically to install applications and packages. Each RUN creates a layer.</td></tr>
+<tr><td><code>CMD</code></td><td>Default command when the container <b>starts</b>. It <b>can be ignored or replaced</b> by arguments to <code>docker run</code>.</td></tr>
+<tr><td><code>ENTRYPOINT</code></td><td>Makes the container run as an application or service. <b>Always executed</b>, and the CMD/run arguments become its parameters.</td></tr>
+</table></div>
+<h3 class="toc-item">Build cache</h3>
+<ul>
+<li>Docker <b>reuses cached layers by default</b>. Add one line to a Dockerfile and only that new layer is built.</li>
+<li><code>--no-cache</code> disables caching.</li>
+<li><b>Instruction order matters</b>: changing or swapping an instruction <b>invalidates the cache for that layer and every layer after it</b>.</li>
+</ul>
+<div class="lab" id="lab-cache">
+  <div class="lab-title">Build-cache simulator</div>
+  <p class="small muted">Edit the “new” Dockerfile and compare it with the previously built one. Each line is one layer.</p>
+  <div class="cols-2">
+    <label class="small muted">Previously built<textarea id="c-old" rows="6">FROM ubuntu:22.04
+RUN apt-get update
+RUN apt-get install -y vim
+COPY app.py /app/
+CMD ["python3", "/app/app.py"]</textarea></label>
+    <label class="small muted">New build<textarea id="c-new" rows="6">FROM ubuntu:22.04
+RUN apt-get update
+RUN apt-get install -y vim curl
+COPY app.py /app/
+CMD ["python3", "/app/app.py"]</textarea></label>
+  </div>
+  <label class="inline small"><input type="checkbox" id="c-nocache"> --no-cache</label>
+  <div class="output" id="c-out" style="margin-top:8px"></div>
+</div>
+
+<h2>Running containers</h2>
+<div class="table-wrap"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>docker run [OPTIONS] IMAGE [COMMAND] [ARG...]</code></td><td><b>Always creates a new container</b> from the image and starts it. <code>-d</code> runs it in the background (detached), <code>-it</code> interactive with a TTY, <code>--name</code> names it, <code>-h</code> sets the hostname</td></tr>
+<tr><td><code>docker run ubuntu pwd</code></td><td>Runs <code>pwd</code> instead of the default CMD and prints <code>/</code></td></tr>
+<tr><td><code>docker ps</code> / <code>docker ps -a</code></td><td>Running containers / containers in <b>all</b> states</td></tr>
+<tr><td><code>docker attach &lt;id&gt;</code></td><td>Connects your terminal to the <b>existing main process's I/O</b>. No new process. Detach with <kbd>Ctrl-p Ctrl-q</kbd></td></tr>
+<tr><td><code>docker exec -it &lt;id&gt; bash</code></td><td>Starts a <b>new process</b> (e.g. a shell) inside the running container</td></tr>
+<tr><td><code>docker logs -f &lt;id&gt;</code></td><td>Follow the output without attaching</td></tr>
+<tr><td><code>stop / start / restart / pause / unpause / rm</code></td><td>Lifecycle (see the state machine)</td></tr>
+<tr><td><code>docker create --name c ubuntu</code> + <code>docker cp c:/ ./dir</code></td><td>Access the filesystem of an <b>inactive</b> (created or stopped) container</td></tr>
+</table></div>
+<p>Identify a container by its <b>name</b> (<code>--name</code>) or its <b>ID</b>. The short ID is the <b>first 12 characters</b> of the long ID.</p>
+<div class="callout exam"><span class="label">attach vs exec</span>
+<b>attach</b> joins the I/O of the container's main process (PID 1) and starts nothing new. Use it to <i>see output</i>. <b>exec</b> starts a new process. Use it for everything else (debugging, running commands).<br>
+L10 activity: <code>docker run -d ubuntu /bin/bash -c "while true; do sleep 1; echo I_am_in_container; done"</code>. Attaching shows the echo stream but can't run commands (the main process is the loop, not an interactive shell). <code>exec -it … bash</code> gives a shell, and <code>ps -elf</code> inside shows the loop as PID 1 plus your bash. The exec'd shell doesn't print the echo text.</div>
+
+<div class="lab" id="lab-sm">
+  <div class="lab-title">Container state machine</div>
+  <p class="small muted">Click commands to move the container between states. Invalid commands are explained. Q: what is the difference between <code>create</code> and <code>run</code>? <code>run</code> = <code>create</code> + <code>start</code>.</p>
+  <div id="sm-diagram"></div>
+  <div class="controls" id="sm-buttons"></div>
+  <div class="output small" id="sm-log" style="max-height:150px;overflow-y:auto"></div>
+</div>
+
+<h2>Resource limits (cgroups)</h2>
+<p>The goal is to stop one container hogging resources and hurting the others. You can limit <b>memory</b>, <b>CPU</b> and <b>block I/O</b>.</p>
+<h3 class="toc-item">Memory</h3>
+<ul>
+<li>A container's memory = physical memory + swap. <code>-m</code>/<code>--memory</code> limits RAM (e.g. 200M). <code>--memory-swap</code> limits <b>RAM + swap combined</b>.</li>
+<li><code>docker run -it -m 200M --memory-swap=300M progrium/stress --vm 1 --vm-bytes 280M</code>: 280 MB ≤ 300 MB, so it <b>runs</b> (200 MB RAM + 80 MB swap). With <code>--vm-bytes 310M</code>, 310 &gt; 300, so it is <b>OOM-killed</b>.</li>
+</ul>
+<div class="lab" id="lab-mem">
+  <div class="lab-title">Will it be OOM-killed?</div>
+  <div class="controls">
+    <label>-m (MB)<input type="number" id="m-m" value="200"></label>
+    <label>--memory-swap (MB, blank = unset, −1 = unlimited)<input type="text" id="m-s" value="300" style="width:90px"></label>
+    <label>--vm-bytes allocated (MB)<input type="number" id="m-v" value="280"></label>
+  </div>
+  <div class="output" id="m-out"></div>
+</div>
+<h3 class="toc-item">CPU shares</h3>
+<ul>
+<li><code>-c</code>/<code>--cpu-shares</code> (default <b>1024</b>) is a <b>relative weight, not an absolute amount</b>. A at 1024 and B at 512 means A gets twice B's CPU <b>only when both compete</b>.</li>
+<li>Pause A and B can use <b>100%</b> of the CPU: shares don't reserve idle capacity.</li>
+<li>The <code>--cpu</code> flag of <code>progrium/stress</code> sets the number of worker threads. With fewer workers than cores, there may be no contention and so no visible 2:1 split.</li>
+</ul>
+<div class="lab" id="lab-cpu">
+  <div class="lab-title">CPU share calculator</div>
+  <p class="small muted">One line per container: <code>name shares busy(yes/no)</code></p>
+  <textarea id="cpu-in" rows="4">A 1024 yes
+B 512 yes
+C 1024 no</textarea>
+  <div class="controls" style="margin-top:6px"><label>Host CPU cores<input type="number" id="cpu-cores" value="1"></label></div>
+  <div class="output" id="cpu-out"></div>
+</div>
+<h3 class="toc-item">Block I/O</h3>
+<ul>
+<li>By default all containers get equal disk read and write access. <code>--blkio-weight</code> changes the <b>relative priority</b>.</li>
+<li>Absolute limits come in two kinds: <b>bps</b> (bytes per second, e.g. <code>--device-write-bps /dev/sda:30MB</code>) and <b>iops</b> (I/O operations per second, e.g. <code>--device-read-iops</code>).</li>
+</ul>
+
+<h2>Underlying technologies</h2>
+<div class="cols-2">
+<div class="card"><h3>cgroups = resource <i>limits</i></h3>Flags like <code>-m</code> and <code>--cpu-shares</code> configure cgroups. The configuration lives under <code>/sys/fs/cgroup/</code>: with cgroup v1 there is a folder per container named by its long ID, and newer Ubuntu uses <b>cgroup v2</b> with a different structure.</div>
+<div class="card"><h3>namespaces = resource <i>isolation</i></h3>A group of processes with an isolated, sliced view of a global resource:
+<ul><li><b>Mount</b>: <code>/</code> filesystem view</li><li><b>PID</b>: process IDs</li><li><b>Network</b>: IPs, interfaces, ports</li><li><b>UTS</b>: hostname (<code>-h</code>)</li><li><b>User</b>: UID/GID</li><li><b>IPC</b>: POSIX message queues and so on</li></ul></div>
+</div>
+<p><b>PID namespace demo:</b> containers are ordinary processes on the host (<code>ps axf</code> on the host shows them under containerd-shim). Inside a container, <code>ps</code> shows only that container's processes, starting from PID 1. <b>UTS demo:</b> <code>docker run -h myhost …</code> sets the hostname, which otherwise defaults to the short container ID.</p>
+<div class="lab" id="lab-ns">
+  <div class="lab-title">Sort it: namespace or cgroup?</div>
+  <div id="ns-game"></div>
+</div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li>If <code>--memory-swap</code> is <b>unset</b>, Docker lets the container use swap equal to <code>-m</code> (total 2×). Setting it equal to <code>-m</code> disables swap, and <code>-1</code> means unlimited swap.</li>
+<li><code>--cpus=1.5</code> (CFS quota) is an <b>absolute</b> cap, unlike shares. <code>--cpuset-cpus=0,1</code> pins the container to specific cores.</li>
+<li><b>Multi-stage builds</b> (<code>FROM golang AS build</code> … <code>FROM alpine</code> + <code>COPY --from=build</code>) keep compilers out of the final image. Order Dockerfile lines from least to most frequently changing (dependencies before source) to maximise cache hits.</li>
+<li>Overlay filesystems (<b>overlay2</b>) implement the layers: <code>lowerdir</code> = image layers, <code>upperdir</code> = container layer, plus <b>whiteout</b> files to “delete” lower files.</li>
+<li><b>docker-compose</b> runs multi-container apps from one YAML file. The <code>labs/</code> folder uses it for the MQTT stack.</li>
+<li>Exit codes: 137 = killed by SIGKILL (often OOM), 143 = SIGTERM (docker stop sends SIGTERM, then SIGKILL after 10 s).</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/containers.js"></script>
+</body>
+</html>

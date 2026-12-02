@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar &amp; ISAC · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="radar">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Radar &amp; ISAC</h1>
+<p class="lead">L14 Wireless Applications I (radar) · L15 Wireless Applications II (integrated sensing and communication)</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="radar"></div>
+
+<h2>Localisation vs wireless sensing</h2>
+<div class="cols-2">
+<div class="card"><h3>Device localisation (L11–L13)</h3>A <b>connected, known, communicating</b> device. Estimate its position.</div>
+<div class="card"><h3>Wireless sensing (L14–L15)</h3>An <b>unknown, unconnected</b> target. Detect its <b>presence</b> and estimate position and motion from <b>echoes</b> (radio reflections). Needed for drone detection (Ukraine, Gatwick 2018 with ~1 000 disrupted flights, Chornobyl 2025), airport safety and infrastructure protection.</div>
+</div>
+
+<h2>Radar fundamentals</h2>
+<p><b>Radar</b> = Radio Detection And Ranging: transmit a known waveform, receive the <b>echo</b> (the returned copy), and compare it with the source waveform to estimate the target's <b>distance, motion and direction</b>. Uses include aircraft surveillance and automotive collision avoidance. Stealth aircraft (F-117A) reduce the radar return.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Monostatic</th><th>Bistatic</th></tr>
+<tr><td>Placement</td><td>Tx and Rx at <b>one</b> site</td><td>Tx and Rx at <b>separate</b> sites</td></tr>
+<tr><td>Advantages</td><td>Shared timing and signal reference</td><td>Flexible placement and viewing directions</td></tr>
+<tr><td>Challenges</td><td>Interference from transmitter <b>leakage</b></td><td><b>Synchronisation</b> errors between sites</td></tr>
+</table></div>
+<div class="table-wrap"><table>
+<tr><th>Echo observation</th><th>Target parameter</th></tr>
+<tr><td>Time delay (ToF)</td><td><b>Range</b></td></tr>
+<tr><td>Frequency shift (Doppler) / phase slope</td><td><b>Relative velocity</b></td></tr>
+<tr><td>Relative phase across antennas</td><td><b>Arrival angle</b></td></tr>
+</table></div>
+
+<h3 class="toc-item">Range from time of flight</h3>
+<div class="formula">Round-trip path = c·τ   →   target range R = c·τ / 2      (monostatic)
+<span class="note">τ found by cross-correlating the echo with the known transmit pattern and taking the first peak above the threshold.</span></div>
+<div class="table-wrap"><table>
+<tr><th>Waveform</th><th>Advantage</th><th>Limitation</th></tr>
+<tr><td>Short pulse</td><td>Simple arrival timing</td><td>Less energy at the same power</td></tr>
+<tr><td>Phase-coded pulse</td><td>More energy from a long pulse. Fine timing after code matching.</td><td>Lower correlation peak for fast targets</td></tr>
+<tr><td>Chirp (frequency rises with time)</td><td>Fine range separation from a wide frequency sweep</td><td>Motion can affect the delay estimate</td></tr>
+</table></div>
+
+<h3 class="toc-item">Doppler &amp; velocity</h3>
+<div class="formula">f_D = f_echo − f_tx
+Monostatic:  f_D = 2·v / λ          (v = relative velocity toward the radar; approaching → f_D &gt; 0)
+Bistatic:    f_D = (v_Tx + v_Rx) / λ (velocity components toward the Tx and toward the Rx)
+Phase slope: dφ/dt = 2π·f_D   →   v = λ·f_D / 2 = λ·(dφ/dt) / (4π)</div>
+<ul>
+<li>Measure the relative phase after successive pulses. Its slope over time is proportional to the Doppler shift. <b>Count full turns</b> (unwrap the phase) before fitting, and fit a <b>least-squares line</b> through the noisy phases.</li>
+<li><b>Micro-Doppler</b>: different parts of one target (legs, arms, rotor blades) move at different velocities, which shows up in a <b>spectrogram</b> (Doppler power over time).</li>
+<li>One Doppler observation gives only <b>one velocity component</b> (radial).</li>
+</ul>
+<div class="lab" id="lab-phase">
+  <div class="lab-title">Doppler from the phase slope</div>
+  <div class="controls">
+    <label>Carrier (GHz)<input type="number" id="ph-f" value="24"></label>
+    <label>True Doppler f_D (Hz)<input type="number" id="ph-fd" value="250"></label>
+    <label>Pulse interval (ms)<input type="number" id="ph-T" value="0.25" step="0.05"></label>
+    <label>Observations<input type="number" id="ph-n" value="17"></label>
+    <label>Phase noise σ (rad)<input type="number" id="ph-s" value="0.15" step="0.05"></label>
+  </div>
+  <div id="ph-plot"></div>
+  <div class="output" id="ph-out"></div>
+</div>
+
+<h3 class="toc-item">Radar operation modes &amp; FMCW</h3>
+<ul>
+<li><b>Pulsed</b>: transmit bursts. <b>Single-frequency CW</b>: a continuous tone, giving velocity (Doppler) but no range. <b>FMCW</b>: continuous <b>frequency sweeps</b> (chirps).</li>
+<li>Pulse ToF with direct digital matching needs <b>fast sampling</b> of a wideband echo. <b>FMCW</b> compares the echo with the transmitted chirp <b>in analog</b> before sampling, so a <b>narrow-band beat</b> signal can be sampled slowly over a longer sweep.</li>
+<li>Stationary target: the frequency gap (beat) between transmit and echo is caused by the <b>delay</b>. A moving target adds the Doppler shift to the echo frequency.</li>
+</ul>
+<div class="formula">f_tx(t) = f₀ + S·t,   S = B / T_chirp   (Hz per second)
+Beat (transmit − echo): f_b = S·τ − f_D = 2·S·R / c − 2v/λ
+<span class="note">Separate range and motion with repeated chirps: Doppler from the phase change across chirps, then range from the Doppler-corrected beat frequency → a range–velocity map.</span></div>
+
+<h3 class="toc-item">Detection &amp; angle</h3>
+<ul>
+<li><b>Range–velocity map</b>: echo power (dB) over range and relative velocity. Near zero velocity = stationary returns (walls, clutter). Nonzero = movers. Two targets at the same range but different velocities separate.</li>
+<li><b>Peak detection</b>: a local maximum (stronger than neighbouring cells) above the threshold. <b>False detection</b> = accepted noise or clutter. <b>Missed detection</b> = rejected target echo.</li>
+<li><b>Angle</b>: scan beam directions or use array phase differences. Beamforming (same as AoA in L12) picks the angle with the largest combined power. Range + angle → position.</li>
+</ul>
+<div class="lab" id="lab-rv">
+  <div class="lab-title">FMCW range–velocity map</div>
+  <p class="small muted">Targets: <code>range_m velocity_mps amplitude</code> (positive velocity = approaching). 77 GHz, 64 samples per chirp, 32 chirps, 2D DFT.</p>
+  <div class="controls">
+    <label>Bandwidth (MHz)<input type="number" id="rv-B" value="600"></label>
+    <label>Chirp repetition (µs)<input type="number" id="rv-Tc" value="60"></label>
+    <label>Noise<input type="number" id="rv-n" value="0.3" step="0.1"></label>
+  </div>
+  <textarea id="rv-t" rows="4">2 0 1
+4.2 0.6 0.9
+4.2 -2.5 0.7</textarea>
+  <div class="cols-2" style="margin-top:8px">
+    <canvas id="rv-canvas" width="420" height="300"></canvas>
+    <div class="output small" id="rv-out"></div>
+  </div>
+</div>
+
+<h3 class="toc-item">Resolution</h3>
+<p><b>Resolution</b> = the minimum separation at which two nearby targets show up as separate responses. <b>Accuracy</b> = how close one estimate is to its true value. They are different things.</p>
+<div class="formula">Delay resolution   Δτ = 1/B           Range resolution     ΔR = c / (2B)
+Doppler resolution Δf_D = 1/T_obs      Velocity resolution  Δv = λ / (2·T_obs)
+<span class="note">Wider bandwidth → finer range. Longer observation time (first to last echo) → finer velocity. E.g. B = 1 GHz → 15 cm; 77 GHz with T = 10 ms → 0.19 m/s.</span></div>
+
+<div class="lab" id="lab-radar">
+  <div class="lab-title">Radar calculator</div>
+  <div class="controls">
+    <label>Carrier f (GHz)<input type="number" id="ra-f" value="77"></label>
+    <label>Bandwidth B (MHz)<input type="number" id="ra-B" value="500"></label>
+    <label>Observation time (ms)<input type="number" id="ra-T" value="10"></label>
+    <label>Echo delay τ (ns)<input type="number" id="ra-tau" value="100"></label>
+    <label>Target velocity v (m/s, + = approaching)<input type="number" id="ra-v" value="10"></label>
+    <label>Chirp duration (µs)<input type="number" id="ra-Tc" value="50"></label>
+    <label>Geometry<select id="ra-geo"><option value="mono">Monostatic</option><option value="bi">Bistatic</option></select></label>
+    <label>Bistatic: v toward Tx<input type="number" id="ra-vt" value="6"></label>
+    <label>Bistatic: v toward Rx<input type="number" id="ra-vr" value="4"></label>
+  </div>
+  <div class="output" id="ra-out"></div>
+</div>
+
+<h3 class="toc-item">Radar limitations</h3>
+<ul>
+<li>Weak echoes and blockage (distance, reflectivity, obstacles)</li>
+<li>Clutter and detection errors (terrain, buildings)</li>
+<li>Partial motion information (one Doppler gives one velocity component)</li>
+<li>Coverage and deployment costs (sites, hardware, maintenance). A single airport radar project at Selfridge (US) cost <b>US$17 M (2012)</b>.</li>
+</ul>
+
+<h2>ISAC: integrated sensing and communication</h2>
+<p>Dense cities need sensing of vehicles, pedestrians and low-altitude drones at many points, and buildings block the views. Dedicated radar everywhere is expensive. <b>ISAC</b> instead reuses <b>communication infrastructure</b> (base stations) and signals: communication resources <b>enable sensing</b>, and sensing information <b>improves communication</b>. One shared transmission both delivers user data to a connected device and reflects off an unconnected target. ISAC is one of the <b>six usage scenarios of 6G</b> in the ITU <b>IMT-2030</b> framework.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Radar</th><th>ISAC</th></tr>
+<tr><td>Design focus</td><td>Sensing mission</td><td>Data delivery <b>and</b> sensing</td></tr>
+<tr><td>Advantage</td><td>Signal and observation schedule chosen for sensing</td><td>Reuses radio signals, equipment and sites</td></tr>
+<tr><td>Main limitation</td><td>Cost of separate sensing equipment and operation</td><td>Shared service constraints. Sites need sensing upgrades.</td></tr>
+</table></div>
+<p><b>Applications</b>: collision warnings (vehicle and pedestrian paths), work-zone monitoring (a person entering a robot zone), drone intrusion alerts. <b>Field trials</b>: Dallas crowd density from 5G (Samsung + Verizon, Jul 2026) · Anyang 20-drone fleet detected by 5G base stations (China Unicom + ZTE, Sep 2024) · Vuosaari Harbor real-time drone tracking with several 5G sites (Ericsson + Erillisverkot, Sep 2026) · Tokyo pedestrian counts from 4G signal changes, checked against cameras (NTT + Sophia University, May 2025).</p>
+
+<h3 class="toc-item">Radio resources &amp; trade-offs</h3>
+<ul>
+<li>Resources: <b>time</b> (when and how long), <b>bandwidth</b> (frequency span), <b>transmit power</b> (energy per unit time), <b>direction</b> (where the antennas focus energy).</li>
+<li><b>Time division</b>: same band, separate periods for data and sensing. More sensing time means less data time. <b>Frequency division</b>: same time, different sub-bands, so less bandwidth for each. <b>Spatial division</b>: same time and frequency, different <b>beams</b> (user beams + a target beam from one array; needs suitable hardware). <b>Power allocation</b>: a fixed total split between user and target beams.</li>
+<li>Performance metrics: communication = <b>data rate, reliability</b>. Sensing = <b>detection probability, position error</b>. Pick an operating point on the trade-off curve that meets both requirements.</li>
+</ul>
+<div class="lab" id="lab-isac">
+  <div class="lab-title">Time-division ISAC trade-off <span class="badge-extra">Extra formulas</span></div>
+  <div class="controls">
+    <label>Sensing time fraction ρ <input type="range" id="is-r" min="0.02" max="0.98" step="0.01" value="0.3"></label>
+    <label>Bandwidth (MHz)<input type="number" id="is-B" value="100"></label>
+    <label>SNR (dB)<input type="number" id="is-snr" value="20"></label>
+    <label>Frame (ms)<input type="number" id="is-T" value="20"></label>
+    <label>Carrier (GHz)<input type="number" id="is-f" value="28"></label>
+  </div>
+  <div id="is-plot"></div>
+  <div class="output small" id="is-out"></div>
+</div>
+
+<h3 class="toc-item">Transmissions &amp; waveforms</h3>
+<div class="table-wrap"><table>
+<tr><th></th><th>Separate transmissions</th><th>Shared transmission</th></tr>
+<tr><td>Advantages</td><td>Sensing pattern and timing chosen independently of data</td><td>One data signal for both. Fewer extra sensing transmissions.</td></tr>
+<tr><td>Limitations</td><td>Extra radio resources. Interference control if they overlap.</td><td>Joint data and sensing requirements. Usable echoes depend on coverage and listening time.</td></tr>
+</table></div>
+<ul>
+<li><b>Waveform</b> = the transmitted signal over time (amplitude, frequency, phase). A <b>communication waveform</b> such as <b>QPSK</b> uses one of 4 phases to carry 2 bits per symbol. A <b>sensing waveform</b> such as a <b>chirp</b> uses a wide bandwidth to separate close echoes. A <b>joint waveform</b> must let the user recover the data and the sensing receiver match echoes at the correct delay, under shared bandwidth, time and power limits.</li>
+<li><b>Shared illumination</b>: sensing only works where the data signal reaches. A link can succeed while the target is <b>weakly illuminated</b>, so user and sensing directions must be planned together.</li>
+</ul>
+
+<h3 class="toc-item">Sensing-assisted communications</h3>
+<ul>
+<li><b>Channel</b>: the path from Tx to Rx changes the amplitude and phase. <b>Multipath</b>: direct + reflected copies add up at the receiver.</li>
+<li>Using channel info: at the <b>receiver</b>, divide the received signal by the channel to recover the transmitted signal. At the <b>transmitter</b>, choose the power so the received power hits a target. A weaker channel needs more transmit power: P_tx = P_target / |h|².</li>
+<li><b>Pilot</b> = a known test signal. Channel estimate ĥ = received pilot / transmitted pilot. <b>Channel acquisition</b>: BS sends a pilot → device estimates → device <b>feeds back</b> → BS uses the report. The <b>overhead</b> (pilot and feedback time, processing delay) uses resources that could carry data.</li>
+<li><b>Sensing echoes</b> describe the surroundings (object position and motion). <b>Pilots</b> describe the link. With known positions plus a sensed object, you can <b>predict reflected paths and their delays</b> (path length ÷ c).</li>
+<li><b>Beam search</b>: send the same pilot on each beam index in turn. The device measures the strength and reports the strongest index, and the BS sends data on that beam. Update when the device moves.</li>
+<li><b>Sensing-guided beam selection</b>: the sensed position suggests which beam to try <b>first</b>, then a pilot verifies it. Results: <b>GPS position-aided selection gives 81–95% fewer beam tests</b> than a 64-beam search (90% confidence the best beam is among the candidates, 9 scenarios). <b>Radar-aided</b> prediction gives a shortlist of 5 of 64 beams that includes the best one 93.5% of the time.</li>
+<li><b>Beam tracking</b>: predict the next direction from position and motion, then check nearby beams.</li>
+<li><b>Blockage prediction</b>: a moving obstacle can block even a well-aligned link. A signal-only baseline reacts <i>after</i> reception drops. Sensing prepares another path <i>before</i> the crossing. Radar-aided prediction for a <b>60 GHz</b> link achieved <b>&gt;90% accuracy for ~1 s windows</b>.</li>
+</ul>
+<div class="lab" id="lab-beam">
+  <div class="lab-title">Beam-search overhead</div>
+  <div class="controls">
+    <label>Codebook size (beams)<input type="number" id="bs-n" value="64"></label>
+    <label>Shortlist from sensing<input type="number" id="bs-k" value="5"></label>
+    <label>Time per beam test (µs)<input type="number" id="bs-t" value="70"></label>
+    <label>Beam updates per second<input type="number" id="bs-u" value="100"></label>
+  </div>
+  <div class="output" id="bs-out"></div>
+</div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Radar equation</b>: received echo power P_r = P_t·G²·λ²·σ / ((4π)³·R⁴). The echo falls as <b>1/R⁴</b> (out and back), versus 1/R² for one-way communication. That's why sensing range is short.</li>
+<li><b>Maximum unambiguous range</b> for pulsed radar = c·PRI/2. <b>Maximum unambiguous velocity</b> = λ/(4·T_chirp), from phase wrapping at ±π between chirps.</li>
+<li><b>CFAR</b> (constant false-alarm rate) detection adapts the threshold to the local noise level in the range–Doppler map, instead of using one fixed threshold.</li>
+<li>Automotive radar uses 76–81 GHz (up to 4 GHz bandwidth → ~3.75 cm range resolution). Wi-Fi sensing (IEEE 802.11bf) applies the same ideas to Wi-Fi channel state information.</li>
+<li>OFDM (5G/6G) as a joint waveform: data on subcarriers, and range from the phase slope across subcarriers (an IFFT of the channel estimate).</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/radar.js"></script>
+</body>
+</html>

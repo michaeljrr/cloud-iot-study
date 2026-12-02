@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kubernetes · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="kubernetes">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Kubernetes</h1>
+<p class="lead">Dell “Exploring Kubernetes” (10 modules, k3d/k3s cluster) · hands-on: <code>labs/kubernetes</code></p>
+<div class="meta-row" data-progress></div>
+<div data-practice="kubernetes"></div>
+
+<h2>Architecture</h2>
+<p>Kubernetes (K8s) orchestrates containers across a cluster and exposes a <b>declarative REST API</b> that you drive with <code>kubectl</code>. You declare a <b>desired state</b> and controllers keep working until the actual state matches it.</p>
+<div class="cols-2">
+<div class="card"><h3>Control plane (master node)</h3><ul>
+<li><b>API server</b>: the entry point to the cluster. A stateless front end that securely exposes the K8s API, enforces access control, validates and persists cluster state. <b>The only component that talks to etcd.</b></li>
+<li><b>etcd</b>: a reliable, distributed <b>key-value store</b> holding all cluster configuration and state</li>
+<li><b>Scheduler</b>: watches for new pods with <b>no node assigned</b> and picks a node that meets their requirements and constraints</li>
+<li><b>Controller manager</b>: tracks cluster state and makes changes so the <b>declared config matches the actual state</b> (the reconciliation loop)</li></ul></div>
+<div class="card"><h3>Worker node (data plane)</h3><ul>
+<li>A physical (bare-metal) or virtual machine that runs the workloads. Nodes can be added or removed to match demand.</li>
+<li><b>kubelet</b>: an agent on every node. It talks to the control plane and manages the container lifecycle through the runtime.</li>
+<li><b>kube-proxy</b>: a network proxy on every node. It maintains network rules for pod-to-pod traffic and implements <b>service discovery, load balancing and network policy</b>.</li>
+<li><b>Container runtime</b>: pulls images and creates and runs containers. kubelet talks to it through the <b>CRI</b> (Container Runtime Interface), so any CRI-compliant runtime works (containerd, CRI-O).</li></ul></div>
+</div>
+<div class="callout tip"><span class="label">Trace: <code>kubectl run web --image=nginx</code></span>
+kubectl → <b>API server</b> (authenticates, validates, stores the Pod in <b>etcd</b>) → <b>scheduler</b> sees an unassigned pod and binds it to a node → that node's <b>kubelet</b> sees the pod → asks the <b>runtime</b> (CRI) to pull nginx and start the container → reports status back through the API server. <code>kubectl get pod web -o wide</code> shows which node the scheduler chose.</div>
+
+<div class="lab" id="lab-comp">
+  <div class="lab-title">Sort it: which component?</div>
+  <div id="comp-game"></div>
+</div>
+
+<h2>Pods, ReplicaSets, Deployments</h2>
+<ul>
+<li><b>Pod</b>: the smallest deployable unit. One or more containers sharing a network namespace (IP) and volumes. Pods are ephemeral.</li>
+<li><b>ReplicaSet</b>: ensures a <b>specified number of pod replicas</b> are running at all times, using a <b>reconciliation loop</b>. If a pod fails or is deleted, it creates a new one. It does the <b>self-healing and scaling</b>, and is designed for stateless microservices.</li>
+<li><b>Deployment</b>: abstracts the ReplicaSet (you never manage the RS directly) and adds <b>rolling updates and rollbacks</b>. Each new version gets a new ReplicaSet. <b>Prefer Deployments to bare Pods.</b></li>
+<li><b>Labels</b> are key-value tags. <b>Label selectors</b> group objects: a Deployment's <code>selector.matchLabels</code> must match its pod template labels. Example: <code>kubectl get pods --selector tier=frontend</code> (short form <code>-l</code>). <b>Annotations</b> hold non-identifying metadata.</li>
+</ul>
+<div class="lab" id="lab-rs">
+  <div class="lab-title">ReplicaSet reconciliation loop</div>
+  <div class="controls">
+    <label>Desired replicas<input type="number" id="rs-n" value="3" min="0" max="12"></label>
+    <button class="btn bad" id="rs-kill">Delete a random pod</button>
+    <button class="btn secondary" id="rs-node">Fail a node (pods on it die)</button>
+    <button class="btn" id="rs-tick">Run one reconcile loop</button>
+  </div>
+  <div id="rs-view"></div>
+  <div class="output small" id="rs-log" style="max-height:130px;overflow-y:auto"></div>
+</div>
+
+<h2>Imperative vs declarative</h2>
+<div class="cols-2">
+<div class="card"><h3>Imperative: say <i>how</i></h3>A series of commands:
+<pre><code>kubectl run web --image=nginx
+kubectl create deployment web --image=nginx
+kubectl scale deployment web --replicas=5
+kubectl expose deployment web --port=8080
+kubectl delete pod web</code></pre>Quick for experiments, but error-prone and hard to reproduce.</div>
+<div class="card"><h3>Declarative: say <i>what</i></h3>Describe the desired state in YAML or JSON and apply it:
+<pre><code>kubectl apply -f deployment.yaml</code></pre>
+K8s works out the changes needed. Version-controlled and repeatable. <b>Best practice for production.</b></div>
+</div>
+<pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-deploy
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: web }        # must match the template labels
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      containers:
+      - name: nginx
+        image: nginx
+        resources:                   # best practice (and required by some quotas)
+          requests: { cpu: 100m, memory: 64Mi }
+          limits:   { cpu: 250m, memory: 128Mi }</code></pre>
+
+<h2>Services &amp; networking</h2>
+<p>Pods come and go and their IPs change. A <b>Service</b> gives a stable virtual IP and DNS name, and <b>load-balances</b> across the pods matched by its label selector (the endpoints).</p>
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Reachable from</th><th>How</th></tr>
+<tr><td><b>ClusterIP</b> (default)</td><td>Inside the cluster only</td><td>A virtual cluster IP, e.g. <code>10.43.216.111:8080</code>. Test it from a throwaway pod with curl.</td></tr>
+<tr><td><b>NodePort</b></td><td>Outside, through any node's IP</td><td>Opens a port (30000–32767, e.g. <b>30001</b>) on every node → service <code>port</code> → pod <code>targetPort</code>. Also gets a ClusterIP.</td></tr>
+<tr><td><b>LoadBalancer</b></td><td>Outside, through a cloud LB</td><td>The cloud provider provisions an external load balancer (e.g. AWS) → NodePort → pods. Builds on NodePort and ClusterIP.</td></tr>
+</table></div>
+<pre><code>apiVersion: v1
+kind: Service
+metadata: { name: web-nodeport-service }
+spec:
+  type: NodePort
+  selector: { app: web }        # all pods with this label join the Service
+  ports:
+  - port: 8080                  # service port (on the ClusterIP)
+    targetPort: 80              # container port
+    nodePort: 30001             # port opened on every node</code></pre>
+<div class="lab" id="lab-svc">
+  <div class="lab-title">Which Service type?</div>
+  <div id="svc-game"></div>
+</div>
+
+<h2>Deployment strategies</h2>
+<div class="table-wrap"><table>
+<tr><th>Strategy</th><th>How</th><th>Use when</th><th>Trade-off</th></tr>
+<tr><td><b>Rolling update</b> (default)</td><td>New ReplicaSet scaled up while the old one scales down, bounded by <code>maxSurge</code> / <code>maxUnavailable</code> (default 25% / 25%)</td><td>Roll out incrementally with <b>zero downtime</b></td><td>Old and new versions run <b>at the same time</b>. Slower rollout.</td></tr>
+<tr><td><b>Recreate</b></td><td>Kill <b>all</b> old pods, then start the new ones</td><td>Need to roll out quickly. Dev environments. Versions that can't coexist.</td><td><b>Downtime</b></td></tr>
+<tr><td><b>Blue-green</b></td><td>Two full Deployments (labels <code>app: blue</code> / <code>app: green</code>). Switch the Service selector from blue to green in one step.</td><td>Complex upgrades with zero downtime and reduced risk. <b>Easy rollback</b> (switch the selector back).</td><td>Needs <b>twice the resources</b></td></tr>
+<tr><td><b>Canary</b></td><td>Run a few new-version pods alongside the old. The Service selects both, so traffic splits roughly by pod count.</td><td>Expose experimental features to a <b>smaller group of users</b>. Good for A/B testing.</td><td>Needs extra resources, but less than blue-green</td></tr>
+</table></div>
+<div class="lab" id="lab-roll">
+  <div class="lab-title">Rolling update simulator</div>
+  <div class="controls">
+    <label>Replicas<input type="number" id="r-n" value="4" min="1" max="20"></label>
+    <label>maxSurge (n or %)<input type="text" id="r-s" value="1" style="width:70px"></label>
+    <label>maxUnavailable (n or %)<input type="text" id="r-u" value="1" style="width:70px"></label>
+    <label>Strategy<select id="r-type"><option value="rolling">RollingUpdate</option><option value="recreate">Recreate</option></select></label>
+  </div>
+  <div class="output" id="r-out"></div>
+</div>
+<div class="lab" id="lab-canary">
+  <div class="lab-title">Canary traffic split</div>
+  <div class="controls">
+    <label>Old-version pods<input type="number" id="k-old" value="3" min="0"></label>
+    <label>New-version (canary) pods<input type="number" id="k-new" value="1" min="0"></label>
+    <label>Target canary %<input type="number" id="k-t" value="10" min="0" max="100"></label>
+  </div>
+  <div class="output" id="k-out"></div>
+</div>
+
+<h2>ConfigMaps &amp; Secrets</h2>
+<ul>
+<li>Externalise configuration so the <b>same image</b> runs in every environment.</li>
+<li><b>ConfigMap</b>: non-sensitive key-value config. <code>kubectl create configmap app-config --from-literal=MODE=dev --from-file=app.properties</code>. Consume it as <b>environment variables</b> (<code>env.valueFrom.configMapKeyRef</code> / <code>envFrom</code>) or as a <b>mounted volume</b>, where each key becomes a file, e.g. under <code>/etc/config</code>.</li>
+<li><b>Secret</b>: sensitive data (passwords, keys). <code>kubectl create secret generic db-pass --from-literal=password=…</code>. Type <code>generic</code> = Opaque key-value pairs. Values are <b>base64-encoded, not encrypted</b> by default <span class="badge-extra">Extra: enable encryption at rest and RBAC</span>. Injected as env vars or files.</li>
+</ul>
+
+<h2>Volumes &amp; persistent storage</h2>
+<div class="table-wrap"><table>
+<tr><th>Volume type</th><th>Purpose</th></tr>
+<tr><td><code>emptyDir</code></td><td>Empty directory for <b>transient</b> data. Lives as long as the pod.</td></tr>
+<tr><td><code>hostPath</code></td><td>Mount a directory from the <b>worker node's</b> filesystem</td></tr>
+<tr><td><code>gitRepo</code></td><td>Initialised by checking out a Git repo (deprecated)</td></tr>
+<tr><td><code>nfs</code></td><td>Mount an NFS share</td></tr>
+<tr><td><code>configMap</code>, <code>secret</code></td><td>Config resources mounted as files</td></tr>
+<tr><td><code>persistentVolumeClaim</code></td><td>Use pre-provisioned or <b>dynamically provisioned</b> persistent storage</td></tr>
+</table></div>
+<p><b>PersistentVolume (PV)</b> = a piece of storage (created by the admin, or dynamically through a <b>StorageClass</b> such as <code>ebs.csi.aws.com</code>). <b>PersistentVolumeClaim (PVC)</b> = a developer's request for storage (size + access mode). The PVC <b>binds</b> to a matching PV (status <code>Bound</code>) and the pod mounts the PVC. Chain: <i>container → volume → PVC → PV → external storage</i>. Setting <code>storageClassName: ""</code> forces binding to a pre-provisioned PV.</p>
+<div class="cols-2">
+<div class="card"><h3>Access modes</h3><ul>
+<li><b>RWO</b> ReadWriteOnce: read/write by a single <i>node</i></li>
+<li><b>ROX</b> ReadOnlyMany: read-only by many nodes</li>
+<li><b>RWX</b> ReadWriteMany: read/write by many nodes</li>
+<li><b>RWOP</b> ReadWriteOncePod: read/write by a single <i>pod</i></li></ul></div>
+<div class="card"><h3>Reclaim policies</h3><ul>
+<li><b>Retain</b> (default for manually created PVs): deleting the PVC <b>keeps</b> the PV and its data. Reclaiming it needs manual intervention.</li>
+<li><b>Delete</b>: deleting the PVC removes the PV <b>and</b> its underlying storage (the usual default for dynamically provisioned volumes).</li></ul></div>
+</div>
+
+<h2>Namespaces &amp; resource quotas</h2>
+<ul>
+<li><b>Namespaces</b> scope names, so the same name can exist in different namespaces (<code>pods "web" already exists</code> only within one namespace). Use them for dev, staging and prod, with namespace-level <b>RBAC</b> for least privilege. <code>kubectl create namespace dev</code>, <code>-n dev</code>, <code>kubectl config set-context --current --namespace=dev</code>. <b>Deleting a namespace deletes everything in it.</b></li>
+<li><b>ResourceQuota</b> caps a namespace's total object counts (e.g. <code>pods: 2</code>) and compute: <code>requests.cpu/memory</code> (the minimum requested across all pods) and <code>limits.cpu/memory</code> (the maximum usable).</li>
+<li>Quota exceeded → the ReplicaSet can't create the pod: <code>forbidden: exceeded quota: web-quota, requested: pods=1, used: pods=2, limited: pods=2</code>. The Deployment shows <code>0/1 replicas created</code>. Diagnose with <code>kubectl get events -n staging</code>.</li>
+<li>Once a quota covers cpu or memory, every pod <b>must specify requests and limits</b>, or it's rejected with <code>must specify limits.cpu … requests.memory</code>.</li>
+</ul>
+<div class="lab" id="lab-quota">
+  <div class="lab-title">Will the pods fit the quota?</div>
+  <div class="controls">
+    <label>Quota pods<input type="number" id="qq-pods" value="4"></label>
+    <label>Quota requests.cpu (m)<input type="number" id="qq-rc" value="1000"></label>
+    <label>Quota limits.memory (Mi)<input type="number" id="qq-lm" value="512"></label>
+    <label>Replicas<input type="number" id="qq-n" value="5"></label>
+    <label>Pod requests.cpu (m, 0 = unset)<input type="number" id="qq-pc" value="200"></label>
+    <label>Pod limits.memory (Mi, 0 = unset)<input type="number" id="qq-pm" value="128"></label>
+  </div>
+  <div class="output" id="qq-out"></div>
+</div>
+
+<h2>Best practices &amp; troubleshooting</h2>
+<ul>
+<li><b>Labels and annotations</b> for organisation and selection</li>
+<li><b>Resource requests and limits</b>: requests = the minimum, used by the scheduler for placement. Limits = the cap that protects cluster health.</li>
+<li><b>Favour Deployments over Pods</b> (rolling updates, rollbacks, scaling, self-healing)</li>
+<li><b>Immutable containers</b>: never patch running containers. Rebuild and redeploy. This gives consistency and a smaller attack surface.</li>
+<li><b>Namespaces + RBAC</b> for isolation and least privilege</li>
+</ul>
+<p>Troubleshooting loop: <b>find the root cause</b> → inspect <b>status and events</b> (<code>get</code>, <code>describe</code>, <code>get events</code>) → examine <b>logs</b> (<code>kubectl logs</code>, <code>exec</code>) → review <b>quotas and limits</b> → fix.</p>
+<div class="callout exam"><span class="label">Guide scenario: Pending pod</span>
+A pod with <code>nodeSelector: {tier: backend}</code> stays <b>Pending</b>. <code>describe pod</code> shows <code>FailedScheduling … 3 node(s) didn't match Pod's node affinity/selector</code> (plus a taint on the master). Fix: <code>kubectl label nodes k3d-mycluster-agent-1 tier=backend</code>, then the pod runs on that node. Remove the label with <code>tier-</code>.</div>
+<div class="lab" id="lab-trouble">
+  <div class="lab-title">Symptom → likely cause</div>
+  <div id="trouble-game"></div>
+</div>
+
+<h3 class="toc-item">kubectl cheat sheet</h3>
+<div class="table-wrap"><table>
+<tr><th>Task</th><th>Command</th></tr>
+<tr><td>Cluster info / nodes</td><td><code>kubectl cluster-info</code> · <code>kubectl get nodes --show-labels</code></td></tr>
+<tr><td>Everything in the namespace</td><td><code>kubectl get all</code> · <code>-n &lt;ns&gt;</code> · <code>-A</code> (all namespaces)</td></tr>
+<tr><td>Details and events</td><td><code>kubectl describe pod web</code> · <code>kubectl get events</code></td></tr>
+<tr><td>Scale</td><td><code>kubectl scale deployment web-deploy --replicas=5</code></td></tr>
+<tr><td>Update image (triggers a rollout)</td><td><code>kubectl set image deployment/web-deploy nginx=nginx:1.27</code> <span class="badge-extra">Extra</span></td></tr>
+<tr><td>Rollout status / undo</td><td><code>kubectl rollout status deployment/web-deploy</code> · <code>kubectl rollout undo …</code> <span class="badge-extra">Extra</span></td></tr>
+<tr><td>Shell / logs</td><td><code>kubectl exec -it web -- sh</code> · <code>kubectl logs -f web</code></td></tr>
+<tr><td>Throwaway test pod</td><td><code>kubectl run testpod --rm -it --image=alpine -- sh</code></td></tr>
+<tr><td>Labels</td><td><code>kubectl label pod web tier=frontend</code> · <code>kubectl get pods -l tier=frontend</code></td></tr>
+<tr><td>Edit live object</td><td><code>kubectl edit deployment web-deploy</code></td></tr>
+</table></div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Probes</b>: a <i>liveness</i> probe failing makes kubelet restart the container. A <i>readiness</i> probe failing takes the pod out of Service endpoints. A <i>startup</i> probe delays the other two for slow starters.</li>
+<li><b>HorizontalPodAutoscaler</b>: desiredReplicas = ⌈currentReplicas × currentMetric / targetMetric⌉. E.g. 4 pods at 90% CPU with a 60% target → ⌈4 × 1.5⌉ = 6.</li>
+<li><b>QoS classes</b>: Guaranteed (requests = limits), Burstable, BestEffort (none set). BestEffort pods are evicted first under node pressure.</li>
+<li>Exceeding a memory limit gets the container <b>OOMKilled</b>. Exceeding a CPU limit only <b>throttles</b> it.</li>
+<li><b>Ingress</b> provides L7 HTTP routing (host/path) to Services behind one load balancer. <b>StatefulSet</b> provides stable identities and storage for databases. A <b>DaemonSet</b> runs one pod per node (log agents, kube-proxy-style agents).</li>
+<li>For IoT at the edge, lightweight distributions such as <b>k3s</b> (used in the Dell guide via k3d) and KubeEdge run on gateways and Raspberry Pis.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/kubernetes.js"></script>
+</body>
+</html>

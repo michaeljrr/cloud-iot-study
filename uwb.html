@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UWB Ranging · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="uwb">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>UWB localisation &amp; two-way ranging</h1>
+<p class="lead">L13 Localization Applications</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="uwb"></div>
+
+<h2>Ultra-wideband in practice</h2>
+<ul>
+<li><b>Wide radio bandwidth</b>: about <b>500 MHz</b> in many UWB ranging channels. A <i>channel</i> is the frequency band used to send and receive.</li>
+<li><b>Device</b> (often called a <i>tag</i>) = the radio to be located. <b>Anchor</b> = a radio at a known position.</li>
+<li><b>ToF-based localisation</b>: distance from the signal travel time. Example: a UWB radio inside a football tracked by receivers around the pitch, where successive positions give shot speed.</li>
+</ul>
+
+<h2>Principle: first-arrival timing</h2>
+<ul>
+<li>A UWB <b>packet</b> = a <b>known preamble</b> (the pulse sequence the receiver expects) + the rest (timing and control info, data).</li>
+<li><b>One-way ranging</b>: one packet from device to anchor. ToF = receive time − transmit time <b>on a common time base</b>. Range = c × ToF. Three range circles intersect at the position.</li>
+<li>Multipath: one transmitted pulse arrives as a <b>direct</b> copy plus delayed <b>reflections</b>. Ranging must use the <b>first arrival</b>: 10 ns of travel = <b>3.0 m</b>.</li>
+<li><b>Cross-correlation</b> gives a match score between the received signal and the local reference at each trial shift. The receiver takes the <b>earliest peak above the detection threshold</b>.</li>
+</ul>
+<div class="formula">C[k] = Σₙ p[n] · r[n + k]        (p = reference, r = received, k = trial shift)
+<span class="note">Slide: at 10 ns the samples (+1, +1, −1) × reference (+1, +1, −1) → products +1, +1, +1 → score 3 (direct path). At 13 ns the reflection gives 0.6 × 3 = 1.8. Threshold 1.2 → first arrival at 10 ns → 3 m.</span></div>
+
+<div class="lab" id="lab-xc">
+  <div class="lab-title">Cross-correlation first-arrival detector</div>
+  <div class="controls">
+    <label>Reference code<input type="text" id="x-ref" value="+1 +1 -1" style="width:120px"></label>
+    <label>Direct arrival (ns)<input type="number" id="x-d" value="10"></label>
+    <label>Reflection arrival (ns)<input type="number" id="x-r" value="13"></label>
+    <label>Reflection amplitude<input type="number" id="x-a" value="0.6" step="0.1"></label>
+    <label>Noise σ<input type="number" id="x-n" value="0" step="0.05"></label>
+    <label>Threshold<input type="number" id="x-th" value="1.2" step="0.1"></label>
+  </div>
+  <div id="x-plot"></div>
+  <div class="output" id="x-out"></div>
+</div>
+
+<h3 class="toc-item">Bandwidth and timing resolution</h3>
+<ul>
+<li><b>Timing resolution</b> is the ability to tell two arrivals apart in time. It depends on the <b>pulse width</b>: shorter pulses give <b>narrower correlation peaks</b>, which overlap less.</li>
+<li><b>Centre frequency</b> = midpoint of the band edges. <b>Bandwidth</b> = upper edge − lower edge.</li>
+<li>Time and frequency are two views of the same pulse (Fourier). <b>Wider bandwidth supports shorter pulses</b>. In the ideal flat-band model, the time from the pulse centre to its first zero is <b>1/B</b>.</li>
+<li>Arrivals at 10 ns (direct) and 13 ns (reflection): a <b>500 MHz</b> receiver shows two distinct peaks. A <b>100 MHz</b> receiver merges them into one peak that hides the direct path.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Configuration</th><th>Centre</th><th>Nominal bandwidth</th><th>Ideal peak-to-first-zero (1/B)</th></tr>
+<tr><td>Wi-Fi 20 MHz channel</td><td>—</td><td>20 MHz</td><td>50 ns</td></tr>
+<tr><td>UWB channel 5</td><td>6 489.6 MHz</td><td>499.2 MHz</td><td>2.00 ns</td></tr>
+<tr><td>UWB channel 9</td><td>7 987.2 MHz</td><td>499.2 MHz</td><td>2.00 ns</td></tr>
+</table></div>
+<p class="small">UWB has about 25× Wi-Fi's nominal bandwidth, so its time scale is about 25× finer. (IEEE 802.15.4 nominal values.)</p>
+<div class="lab" id="lab-bw">
+  <div class="lab-title">Bandwidth vs separating two arrivals</div>
+  <div class="controls">
+    <label>Bandwidth 1 (MHz)<input type="number" id="b-1" value="500"></label>
+    <label>Bandwidth 2 (MHz)<input type="number" id="b-2" value="100"></label>
+    <label>Direct (ns)<input type="number" id="b-d" value="10"></label>
+    <label>Reflection (ns)<input type="number" id="b-r" value="13"></label>
+    <label>Reflection amplitude<input type="number" id="b-a" value="0.8" step="0.1"></label>
+  </div>
+  <div id="b-plot"></div>
+  <div class="output" id="b-out"></div>
+</div>
+
+<h2>UWB packet (IEEE 802.15.4 HRP, SP1)</h2>
+<ul>
+<li><b>Packet</b> = a formatted radio message. <b>Field</b> = a named part with a defined purpose. <b>Timestamp</b> = a saved reading of the local radio clock at an event.</li>
+<li><b>IEEE 802.15.4</b> defines several PHYs. <b>HRP</b> (high-rate pulse repetition frequency) UWB sends sequences of short pulses. <b>SP1</b> (STS packet configuration 1) puts the <b>STS</b> before the header and data.</li>
+</ul>
+<div class="lab" style="overflow-x:auto">
+<svg viewBox="0 0 720 110" width="720" height="110" role="img" aria-label="SP1 packet layout">
+  <g font-size="13" text-anchor="middle">
+    <rect x="10" y="30" width="180" height="40" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="100" y="55">SYNC</text>
+    <rect x="190" y="30" width="100" height="40" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="240" y="55">SFD</text>
+    <rect x="290" y="30" width="150" height="40" fill="var(--warn-soft)" stroke="var(--warn)"/><text x="365" y="55">STS</text>
+    <rect x="440" y="30" width="90" height="40" fill="var(--good-soft)" stroke="var(--good)"/><text x="485" y="55">PHR</text>
+    <rect x="530" y="30" width="180" height="40" fill="var(--good-soft)" stroke="var(--good)"/><text x="620" y="55">PSDU</text>
+    <text x="150" y="20" font-size="11">SHR (synchronisation header)</text>
+    <line x1="290" y1="24" x2="290" y2="80" stroke="var(--bad)" stroke-width="2"/><text x="290" y="95" font-size="11" fill="var(--bad)">RMARKER</text>
+    <text x="225" y="95" font-size="11">timing fields</text><text x="575" y="95" font-size="11">header &amp; data fields</text>
+  </g>
+</svg></div>
+<div class="table-wrap"><table>
+<tr><th>Field</th><th>Purpose</th></tr>
+<tr><td><b>SYNC</b></td><td>Repeated known pulse pattern (symbols of +, − or absent pulses) used to <b>detect</b> a weak packet in noise. The receiver correlates each repeat and <b>averages the scores at corresponding times</b> (repeats 20 ns apart: average the scores at 10, 30 and 50 ns → 0.90, 0.70, 0.80 → 0.80, the best candidate).</td></tr>
+<tr><td><b>SFD</b></td><td>Start-of-frame delimiter: a distinct pattern after SYNC (e.g. an 8-symbol code −1 −1 −1 +1 −1 −1 +1 −1, where −1 flips the SYNC symbol's pulse signs). Its <b>end marks the RMARKER</b>, the packet point used for transmit and receive timestamps.</td></tr>
+<tr><td><b>STS</b></td><td>Scrambled Timestamp Sequence, generated from a <b>shared key</b> plus a <b>counter</b>, so an outsider can't predict it. It gives <b>secure arrival timing</b> (resists spoofed early arrivals). Correlate it, take the earliest accepted peak, then account for the gap from RMARKER (e.g. 1 510 ns on the anchor clock).</td></tr>
+<tr><td><b>PHR</b></td><td>Physical-layer header: how to decode the PSDU (length, e.g. 24 B; rate, e.g. 6.8 Mbit/s; <b>ranging flag</b> = 1 for ranging frames)</td></tr>
+<tr><td><b>PSDU</b></td><td>The data. For ranging: exchange ID (ties a reply to its poll), requested or reported reply delay, timestamps</td></tr>
+</table></div>
+
+<h2>Two-way ranging</h2>
+<h3 class="toc-item">Why not one-way?</h3>
+<p>Each radio timestamps on <b>its own clock</b>. With a +500 ns <b>clock offset</b>, the device sends at 1 000 ns (its clock) and the anchor receives at 1 510 ns (its clock). The 510 ns difference = 10 ns flight + 500 ns offset, and <b>one packet gives only their sum</b>.</p>
+
+<h3 class="toc-item">Single-sided TWR (SS-TWR)</h3>
+<p>Measure intervals on <b>one clock each</b>, so each clock's fixed offset cancels within its own interval.</p>
+<div class="formula">Device: R_A = t_rx,reply − t_tx,poll        (round trip, device clock)
+Anchor: D_B = t_tx,reply − t_rx,poll        (reply delay, anchor clock)
+ToF = (R_A − D_B) / 2
+<span class="note">Slide: R_A = 1120 − 1000 = 120 ns; D_B = 1610 − 1510 = 100 ns → (120 − 100)/2 = 10 ns → 3 m</span></div>
+<h3 class="toc-item">Clock-rate error</h3>
+<p>A <b>faster</b> anchor clock counts more ticks for the same physical interval (5% fast → 100 ns reads as 105 ns). If it waits “100 ns” on its own clock, that is only <b>95.24 ns</b> of physical time. The device then measures R_A = 10 + 95.24 + 10 = 115.24 ns, and SS-TWR without correction gives (115.24 − 100)/2 = <b>7.62 ns → 2.29 m</b> (wrong). With a known rate ratio k: ToF = (R_A − D_B/k)/2 = (115.24 − 95.24)/2 = 10 ns.</p>
+<h3 class="toc-item">Double-sided TWR (DS-TWR)</h3>
+<p>Add a third packet, the <b>final</b>. The device waits D_A and sends it, which gives the anchor its own round trip R_B. Then both radios have timed <b>equal physical spans</b> (poll → final), so the clock-rate ratio can be estimated:</p>
+<div class="formula">k̂ = (D_B + R_B) / (R_A + D_A)       (anchor rate relative to the device)
+Slide: (100 + 84) / (115.24 + 60) = 184 / 175.24 = 1.05
+Compensate: R_B/k̂ = 80 ns, D_B/k̂ = 95.24 ns → ToF = (R_A − D_B/k̂)/2 = 10 ns ✓
+DS-TWR from local readings (asymmetric formula): ToF = (R_A·R_B − D_A·D_B) / (R_A + R_B + D_A + D_B)
+                                       = (115.24·84 − 60·100) / 359.24 = 10.24 ns → 3.07 m</div>
+<p>The anchor sends a <b>timing report</b> (its D_B = 100 and R_B = 84) after receiving the final, so the <b>device</b> can compute the range.</p>
+<div class="table-wrap"><table>
+<tr><th>Method</th><th>Packets / timing used</th><th>When it helps</th></tr>
+<tr><td>One-way</td><td>One send time + one receive time</td><td>Clocks synchronised or offset known</td></tr>
+<tr><td>Single-sided TWR</td><td>Poll + reply: one round trip + one reply delay</td><td>Clock rates close, or the rate difference can be corrected</td></tr>
+<tr><td>Double-sided TWR</td><td>Poll + reply + final: both round trips and both reply delays</td><td>A clock-rate difference would otherwise bias a long-wait exchange</td></tr>
+</table></div>
+
+<div class="lab" id="lab-twr">
+  <div class="lab-title">Two-way ranging simulator (defaults = L13 slides)</div>
+  <div class="controls">
+    <label>True distance (m)<input type="number" id="w-d" value="3" step="0.1"></label>
+    <label>Anchor clock offset at poll (ns)<input type="number" id="w-off" value="500"></label>
+    <label>Anchor clock rate error (%)<input type="number" id="w-e" value="5" step="0.1"></label>
+    <label>Anchor reply delay D_B (anchor ns)<input type="number" id="w-db" value="100"></label>
+    <label>Device final delay D_A (device ns)<input type="number" id="w-da" value="60"></label>
+  </div>
+  <div class="output" id="w-out"></div>
+</div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li>Real crystals are off by about ±20 ppm, not 5%. SS-TWR error ≈ ½·e·D_B: with D_B = 300 µs and e = 20 ppm → 3 ns → ~0.9 m error. That's why practical systems use DS-TWR or carrier-frequency-offset correction.</li>
+<li>The asymmetric DS-TWR formula is robust even when D_A ≠ D_B. The original symmetric version ((R_A − D_A) + (R_B − D_B))/4 requires D_A ≈ D_B.</li>
+<li>UWB uses: Apple AirTag/U1 Precision Finding, car digital keys (CCC Digital Key 3.0 with STS to stop relay attacks), FiRa Consortium standards, factory asset tracking.</li>
+<li>UWB power is capped at −41.3 dBm/MHz (FCC), so its range is short (~10–50 m) but it coexists with narrowband radios.</li>
+<li><b>TDoA UWB (RTLS)</b>: the tag sends blinks only, and wired, synchronised anchors compute time differences. This saves tag energy compared with TWR.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/uwb.js"></script>
+</body>
+</html>

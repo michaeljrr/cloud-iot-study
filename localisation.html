@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Localisation · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="localisation">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Localisation</h1>
+<p class="lead">L11 Localisation I · L12 Localisation II</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="localisation"></div>
+
+<h2>Overview</h2>
+<p><b>Wireless positioning (localisation)</b> means finding a person's or object's location using wireless signals. Uses include indoor and outdoor navigation, location-based services, VR and motion capture, gestures, behaviour analytics, finding lost items, location-gated security (Wi-Fi only inside the store) and delivery drones.</p>
+<ul>
+<li><b>Sensing modalities</b>: radio (GPS, cellular, Bluetooth, Wi-Fi), ultrasound (Google Nest), inertial (acc, gyro), vision (camera, LiDAR).</li>
+<li><b>Who computes the position?</b> <b>Device-based</b>: the device uses signals from one or more anchors to find its own location (GPS). <b>Network-based</b>: the anchors or APs use the device's signal to locate it.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Method</th><th>Idea</th><th>Pros</th><th>Cons</th></tr>
+<tr><td>1. <b>Identity</b></td><td>Map to the known location of the anchor you hear (wardriving, BLE beacons)</td><td>High accuracy if close to an anchor. Reliable.</td><td>Needs many anchors for fine resolution. Deployment cost.</td></tr>
+<tr><td>2. <b>Fingerprinting</b></td><td>Record environment data (RSSI per AP, visual or acoustic patterns) in a database, then pattern-match</td><td>High indoor accuracy. Fewer anchors needed.</td><td>Depends on the pattern being distinctive, stable and enduring. <b>Not scalable</b>, needs extensive data collection.</td></tr>
+<tr><td>3. <b>RSSI</b> (lateration)</td><td>Model signal strength vs distance</td><td>Uses existing radios. Few measurements.</td><td>Small power error → large distance error far away. <b>Multipath</b>.</td></tr>
+<tr><td>4. <b>ToF</b> (lateration)</td><td>Distance from travel time: d = c·t (one way), d = c·t/2 (round trip)</td><td>Accurate and fast (real time)</td><td>Must identify the <b>line-of-sight path</b> in multipath. Needs synchronisation.</td></tr>
+<tr><td>5. <b>TDoA</b></td><td>Time <i>difference</i> between pairs of anchors → hyperbola</td><td>Cancels unknown offsets (device clock, transmit time, power gain)</td><td>Anchors must be synchronised. Hyperbola geometry.</td></tr>
+<tr><td><b>Angulation</b> (AoA)</td><td>Bearings from antenna arrays. Two non-parallel rays fix a point.</td><td>No distances needed</td><td>Needs arrays. Angle error grows with range.</td></tr>
+</table></div>
+
+<h2>Fingerprinting &amp; entropy</h2>
+<p>Uncertainty over M equally likely candidates is <b>H = log₂ M bits</b>. <b>Information gain</b> = H<sub>before</sub> − H<sub>after</sub>. The slide example: 4 rooms → 2 bits. Measuring AP1 = −45 dBm leaves {A, B} → 1 bit, so 1 bit gained. Adding AP2 = −50 dBm leaves {A} → 0 bits.</p>
+<div class="lab" id="lab-fp">
+  <div class="lab-title">Fingerprint matcher with entropy</div>
+  <div class="cols-2">
+    <label class="small muted">Fingerprint database: <code>room AP1 AP2</code> (dBm)<textarea id="fp-db" rows="5">A -45 -50
+B -45 -70
+C -65 -50
+D -65 -70</textarea></label>
+    <div>
+      <div class="controls">
+        <label>Measured AP1 (dBm)<input type="number" id="fp-1" value="-45"></label>
+        <label>Measured AP2 (dBm, blank = not used)<input type="text" id="fp-2" value="" style="width:80px"></label>
+        <label>Match tolerance (dB)<input type="number" id="fp-tol" value="0"></label>
+      </div>
+      <div class="output" id="fp-out"></div>
+    </div>
+  </div>
+</div>
+
+<h2>Lateration</h2>
+<p>Use distances to anchors to compute position. In 2D each range gives a circle (x − xᵢ)² + (y − yᵢ)² = dᵢ². <b>Expand and subtract</b> one equation from another and the quadratic terms cancel, leaving <b>linear</b> equations. Three anchors give a unique 2D solution. With more than three, solve the over-determined system by least squares.</p>
+<div class="formula">Subtract circle 1 from circle i:
+2(xᵢ − x₁)x + 2(yᵢ − y₁)y = d₁² − dᵢ² + xᵢ² − x₁² + yᵢ² − y₁²        → A·p = b, solve p = (AᵀA)⁻¹Aᵀb</div>
+<p><b>Localisation as estimation</b>: known = anchor positions + measured signals; unknown = device position. Measurement = model + noise, e.g. <b>z = ‖p − a‖ + n</b>. Noisy circles <b>don't meet at one point</b>, so pick the position with the smallest mismatch score.</p>
+
+<h3 class="toc-item">RSSI model</h3>
+<div class="formula">Received power ∝ 1/dⁿ   →   RSSI(d) = P₀ − 10·n·log₁₀(d / d₀)   [dBm]
+d = d₀ · 10^((P₀ − RSSI) / (10n))
+<span class="note">P₀ = reference RSSI at d₀ (often 1 m), n = path-loss exponent (2 in free space, 2.7–4 indoors)</span></div>
+<ul>
+<li><b>Con 1</b>: RSSI falls logarithmically, so at large distances a <b>small change in power gives a large change in estimated distance</b>.</li>
+<li><b>Con 2</b>: <b>multipath</b>. Reflections interfere constructively or destructively, so RSSI fluctuates. One fix is fingerprinting the RSSI at each location.</li>
+<li>Advantage over pure fingerprinting: with a model you can predict the RSSI map from the floor plan and a few measurements.</li>
+</ul>
+<div class="lab" id="lab-rssi">
+  <div class="lab-title">RSSI ↔ distance</div>
+  <div class="controls">
+    <label>P₀ at 1 m (dBm)<input type="number" id="r-p0" value="-40"></label>
+    <label>Path-loss exponent n<input type="number" id="r-n" value="2" step="0.1"></label>
+    <label>Measured RSSI (dBm)<input type="number" id="r-rssi" value="-70"></label>
+    <label>RSSI error ± (dB)<input type="number" id="r-err" value="3"></label>
+  </div>
+  <div id="r-plot"></div>
+  <div class="output" id="r-out"></div>
+</div>
+
+<h3 class="toc-item">Time of flight &amp; GPS</h3>
+<ul>
+<li>One-way: d = c·t (needs synchronised clocks). Round trip: d = c·(t<sub>RTT</sub> − t<sub>reply</sub>)/2. c ≈ 3×10⁸ m/s, so <b>1 ns ≈ 30 cm</b> (10 ns ≈ 3 m).</li>
+<li><b>GPS: why 4 satellites?</b> Satellite positions are public and their clocks are synchronised to each other but <b>not to the receiver</b>. The unknowns are x, y, z <b>and the receiver clock offset</b>: 4 unknowns, 4 equations.</li>
+<li><b>Wi-Fi RTT</b> (IEEE 802.11-2016, Fine Timing Measurement) measures distance from round-trip time.</li>
+</ul>
+
+<h3 class="toc-item">TDoA &amp; hyperbolas</h3>
+<p>The device's time offset makes absolute ToFs unreliable, but the <b>difference</b> of arrival times at two synchronised anchors cancels the unknown transmit time: Δd = c·Δt. The points with constant |d<sub>A</sub> − d<sub>B</sub>| form a <b>hyperbola</b> with foci at the anchors. Δd = 0 gives the <b>perpendicular bisector</b>.</p>
+<div class="formula">Beacons A = (−L, 0), B = (L, 0). If d_A − d_B = a with 0 &lt; a &lt; 2L:
+    x² / (a/2)²  −  y² / (L² − (a/2)²)  =  1,     keep the branch x &gt; 0 (closer to B)
+<span class="note">A 3 m path difference ≈ 10 ns. Two hyperbolas (three anchors) intersect at the position.</span></div>
+<div class="lab" id="lab-tdoa">
+  <div class="lab-title">TDoA hyperbola</div>
+  <div class="controls">
+    <label>Half baseline L (m)<input type="number" id="td-L" value="5"></label>
+    <label>Δt = t<sub>A</sub> − t<sub>B</sub> (ns)<input type="number" id="td-dt" value="10"></label>
+    <label>Test point x<input type="number" id="td-x" value="3"></label>
+    <label>Test point y<input type="number" id="td-y" value="4"></label>
+  </div>
+  <div id="td-plot"></div>
+  <div class="output" id="td-out"></div>
+</div>
+
+<h2>Angulation</h2>
+<p>Use <b>angles</b>, not distances. Known anchors provide reference points and the distance scale. You get angles from <b>sector antennas</b> (which sector hears the device) or from an <b>antenna array</b> comparing phases, the way two ears judge a sound's direction.</p>
+<h3 class="toc-item">Angle of arrival &amp; steering vectors</h3>
+<ul>
+<li><b>Far field</b>: incoming wavefronts are parallel. <b>Broadside</b> is the direction perpendicular to the array.</li>
+<li>Antenna m (spacing d) receives an <b>extra path</b> of m·d·sin θ, which is a <b>phase shift</b> of −2π·m·d·sin θ / λ.</li>
+</ul>
+<div class="formula">a(θ) = [1, e^(−jψ), e^(−j2ψ), …, e^(−j(N−1)ψ)]ᵀ,   ψ = 2π d sin θ / λ
+<span class="note">Each entry has magnitude 1; only the phase changes. Slide example: extra path λ/4 per antenna → phases 0°, −90°, −180°, −270° → entries 1, −j, −1, j (d = λ/2 → sin θ = 1/2 → θ = 30°)</span></div>
+<p><b>Beamforming AoA estimation</b>: for each test angle θ, weight the antenna signals by the conjugate steering vector and sum: y(θ) = a(θ)ᴴ·x. The output power |y(θ)|² peaks at the true arrival angle. Steps: (1) build an angle grid, (2) choose the weights z for each angle, (3) evaluate the power and pick the maximum.</p>
+<div class="lab" id="lab-aoa">
+  <div class="lab-title">AoA by beamforming</div>
+  <div class="controls">
+    <label>Antennas N<input type="number" id="ao-n" value="4" min="2" max="16"></label>
+    <label>Spacing d/λ<input type="number" id="ao-d" value="0.5" step="0.05"></label>
+    <label>True angle θ (°)<input type="number" id="ao-t" value="30"></label>
+    <label>Noise σ<input type="number" id="ao-s" value="0.1" step="0.05"></label>
+  </div>
+  <div id="ao-plot"></div>
+  <div class="output" id="ao-out"></div>
+</div>
+
+<h3 class="toc-item">Triangulation: intersection vs resection</h3>
+<ul>
+<li><b>Intersection</b>: <i>known observers</i> A and B measure bearings to an <i>unknown landmark</i> P. Find where the two bearing lines meet.</li>
+<li><b>Resection</b>: at an <i>unknown position</i> P, measure bearings toward <i>known landmarks</i> A and B, then solve the two bearing equations for (x, y).</li>
+<li><b>Bluetooth 5.1 direction finding</b>: <b>AoA</b> = the receiver has the array. <b>AoD</b> = the transmitter has the array.</li>
+</ul>
+<div class="lab" id="lab-tri">
+  <div class="lab-title">Intersection from two bearings</div>
+  <div class="controls">
+    <label>A x<input type="number" id="tr-ax" value="0"></label><label>A y<input type="number" id="tr-ay" value="0"></label>
+    <label>bearing at A (° from +x)<input type="number" id="tr-aa" value="45"></label>
+    <label>B x<input type="number" id="tr-bx" value="10"></label><label>B y<input type="number" id="tr-by" value="0"></label>
+    <label>bearing at B (° from +x)<input type="number" id="tr-ba" value="135"></label>
+  </div>
+  <div id="tr-plot"></div>
+  <div class="output" id="tr-out"></div>
+</div>
+
+<h2>Dead reckoning &amp; sensor fusion</h2>
+<ul>
+<li><b>Dead reckoning</b>: start from a known position and use measured motion (acceleration and direction from an IMU) to fill the gaps until the next fix. Examples: navigating without GPS, step counters. Errors accumulate.</li>
+<li><b>Sensor fusion</b> = wireless localisation + dead reckoning, e.g. a <b>particle filter</b> (Monte Carlo localisation): (1) scatter particles over possible positions, (2) apply the motion to every particle, (3) remove the particles that don't fit the sensor data (weight by likelihood and resample), (4) repeat until they converge.</li>
+</ul>
+<div class="lab" id="lab-pf">
+  <div class="lab-title">Particle filter (2D, ranges to 3 anchors)</div>
+  <div class="controls">
+    <label>Particles<input type="number" id="pf-n" value="400"></label>
+    <label>Range noise σ (m)<input type="number" id="pf-s" value="0.6" step="0.1"></label>
+    <label>Motion noise σ (m)<input type="number" id="pf-m" value="0.15" step="0.05"></label>
+    <button class="btn" id="pf-step">Step</button>
+    <button class="btn secondary" id="pf-run">Run 20 steps</button>
+    <button class="btn secondary" id="pf-reset">Reset</button>
+  </div>
+  <canvas id="pf-canvas" width="460" height="460" style="background:var(--surface-2)"></canvas>
+  <div class="output small" id="pf-out"></div>
+</div>
+
+<h2>Statistical localisation</h2>
+<p>A <b>measurement model h(p)</b> predicts the sensor reading for a candidate position p. Estimate p by comparing the measured data z with h(p).</p>
+<div class="table-wrap"><table>
+<tr><th>Measurement</th><th>Model h(p)</th><th>Notes</th></tr>
+<tr><td>Range</td><td>‖p − s‖</td><td>s = anchor position (same map frame)</td></tr>
+<tr><td>ToF</td><td>‖p − s‖ / c (one-way), 2‖p − s‖ / c (corrected round trip)</td><td>One-way needs synced clocks. Subtract the known reply delay for a round trip.</td></tr>
+<tr><td>RSSI</td><td>P₀ − 10·n·log₁₀(‖p − s‖ / d₀)</td><td>dBm; lower = weaker</td></tr>
+<tr><td>AoA</td><td>atan2(p<sub>y</sub> − s<sub>y</sub>, p<sub>x</sub> − s<sub>x</sub>)</td><td>Bearing from anchor to device</td></tr>
+<tr><td>TDoA</td><td>(‖p − sᵢ‖ − ‖p − sⱼ‖) / c</td><td>tᵢ − tⱼ; positive = later at i. Cancels the transmit time. Receivers must be synced.</td></tr>
+</table></div>
+<p><b>Why noise?</b> The receiver might detect a reflected path (e.g. a 5 m reflection instead of the 4 m direct path → +1 m error), and repeated measurements vary even when nothing moves.</p>
+<p><b>Residual</b> = measured − predicted. With a measured 4.2 m, a candidate 4.0 m away has residual +0.2 m and one 6.0 m away has −1.8 m.</p>
+
+<h3 class="toc-item">Least squares</h3>
+<div class="formula">p̂ = argmin_p  E(p) = Σᵢ (zᵢ − hᵢ(p))²
+<span class="note">For when the noise distribution is unknown. Solvers: grid search · gradient descent · Gauss–Newton / Levenberg–Marquardt (linearise, correct, repeat)</span></div>
+<p><b>Pros</b>: no noise distribution needed, standard solvers. <b>Cons</b>: every residual gets the <b>same weight</b> even when sensors differ in precision, and it can't use the shape of a known distribution. Weighted LS fixes the first problem.</p>
+
+<h3 class="toc-item">Maximum likelihood</h3>
+<ol>
+<li><b>Calibrate</b> the noise: keep the device at a known position, repeat K times, and look at the error histogram. Estimate the <b>bias</b> (mean, e.g. +0.10 m, which you subtract) and the <b>std</b> (e.g. 0.19 m). Use a Gaussian if it looks bell-shaped, otherwise keep the histogram. Validate on new data.</li>
+<li><b>Gaussian PDF</b>: f(n) = 1/(σ√(2π)) · exp(−n²/2σ²), with units 1/m. Area = probability.</li>
+<li><b>Likelihood</b> of candidate p = PDF evaluated at its residual. <b>Joint likelihood</b> (independent errors) = the <b>product</b>, e.g. 0.8 × 0.6 = 0.48 vs 0.5 × 0.7 = 0.35, so pick the first.</li>
+<li><b>NLL</b> = −ln L turns products into sums and avoids underflow (−ln 0.48 = 0.734, −ln 0.35 = 1.050). <b>ML estimate</b> = argmax L = argmin NLL.</li>
+</ol>
+<div class="formula">Gaussian errors:  NLL(p) = const + ½ Σᵢ ((zᵢ − hᵢ(p)) / σᵢ)²
+⇒ ML = <b>weighted least squares</b>  J(p) = Σᵢ ((zᵢ − hᵢ(p)) / σᵢ)²
+<span class="note">Equal σ for all sensors → ordinary least squares. More precise sensors (small σ) get more influence.</span></div>
+
+<div class="lab" id="lab-ls">
+  <div class="lab-title">LS / weighted-LS / ML playground (slide example preloaded)</div>
+  <p class="small muted">Anchors <code>name x y measured_range sigma</code>. The defaults reproduce L12: A(0,0), B(6,0), C(3,9) with ranges 5.2/4.9/5.1 m and σ 0.2/0.5/0.3.</p>
+  <textarea id="ls-anchors" rows="4">A 0 0 5.2 0.2
+B 6 0 4.9 0.5
+C 3 9 5.1 0.3</textarea>
+  <div class="controls" style="margin-top:6px">
+    <label>Objective<select id="ls-obj"><option value="ls">Least squares E(p)</option><option value="wls" selected>Weighted J(p) (Gaussian ML)</option></select></label>
+    <label>Test point 1<input type="text" id="ls-t1" value="3,4" style="width:70px"></label>
+    <label>Test point 2<input type="text" id="ls-t2" value="3,0" style="width:70px"></label>
+    <label>Gauss–Newton start<input type="text" id="ls-start" value="2,3" style="width:70px"></label>
+    <label>Grid step (m)<input type="number" id="ls-step" value="0.05" step="0.01"></label>
+  </div>
+  <div class="cols-2">
+    <canvas id="ls-canvas" width="360" height="460"></canvas>
+    <div class="output small" id="ls-out"></div>
+  </div>
+</div>
+
+<div class="lab" id="lab-lik">
+  <div class="lab-title">Gaussian likelihood calculator</div>
+  <div class="controls">
+    <label>Measured range (m)<input type="number" id="lk-z" value="4.2" step="0.1"></label>
+    <label>σ (m)<input type="number" id="lk-s" value="0.5" step="0.05"></label>
+    <label>Candidate model ranges (comma)<input type="text" id="lk-c" value="4.0, 6.0" style="width:120px"></label>
+  </div>
+  <div id="lk-plot"></div>
+  <div class="output" id="lk-out"></div>
+</div>
+
+<h2>Design choices</h2>
+<ul>
+<li><b>Estimation</b>: which position best fits the measurements?</li>
+<li><b>Information theory</b>: which next measurement reduces uncertainty the most?</li>
+<li><b>IoT design</b>: is that improvement worth its <b>energy and communication cost</b>?</li>
+</ul>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>GDOP</b> (geometric dilution of precision): range errors turn into larger position errors when anchors are nearly collinear or clustered. Spread the anchors around the area.</li>
+<li><b>Cramér–Rao lower bound</b>: no unbiased estimator can have variance below the inverse Fisher information. For Gaussian ranging, the Fisher information is JᵀΣ⁻¹J (the same Jacobian Gauss–Newton uses).</li>
+<li>The <b>Kalman filter</b> is the Gaussian, linear special case of the Bayes filter (particle filters handle the non-linear, multi-modal case). An EKF linearises h(p) at each step, much like one Gauss–Newton iteration.</li>
+<li>Typical accuracy: GPS ~3–5 m, BLE RSSI ~2–5 m, Wi-Fi RTT ~1–2 m, UWB ToF ~10–30 cm, BLE 5.1 AoA ~0.5–1 m.</li>
+<li>Better AoA algorithms than the beamforming scan include <b>MUSIC</b> and ESPRIT (super-resolution). With d &gt; λ/2, <b>grating lobes</b> make angles ambiguous (see the BLE/networking page on element spacing).</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/localisation.js"></script>
+</body>
+</html>

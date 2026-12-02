@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extra Topics · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="extras">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Extra topics <span class="badge-extra">Extra</span></h1>
+<p class="lead">Background beyond the slides in the zip, chosen because it connects to course topics or fills a scheduled gap (Week 13: serverless and on-device AI). <b>Nothing on this page is from the provided lecture files.</b> Use it for context and deeper understanding, and prioritise the topic pages for the exam.</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="extras"></div>
+
+<div class="callout warn">Week 13's lecture (serverless / on-device AI) was not in the zip. The section below is a general primer. Check it against the actual slides when they're released.</div>
+
+<h2 id="serverless">Serverless &amp; edge computing</h2>
+<div class="cols-2">
+<div class="card"><h3>Serverless (FaaS)</h3>You upload <b>functions</b>. The provider runs them <b>on demand</b> when an event arrives (an HTTP request, an MQTT message via an IoT rule, a file upload, a timer), scales them automatically (including to zero), and bills <b>per invocation × duration × memory</b>. Examples: AWS Lambda, Azure Functions, Google Cloud Functions/Run, Cloudflare Workers.</div>
+<div class="card"><h3>Trade-offs</h3><b>+</b> no servers to patch, pay nothing when idle, automatic scaling, fits bursty IoT traffic.<br><b>−</b> <b>cold starts</b> (a new instance must boot: ~100 ms to seconds), execution time limits (Lambda 15 min), <b>stateless</b> (state goes to a database or object store), vendor lock-in, and it gets expensive at high steady load.</div>
+</div>
+<ul>
+<li><b>Typical IoT pipeline</b> (AWS): device → MQTT → IoT Core → <b>Rules Engine</b> (SQL over topics) → Lambda / Kinesis / DynamoDB / S3 / Timestream → dashboard. This is the Ingestion → Analytics → Application layers of the IoT Lens (L5).</li>
+<li><b>Containers vs serverless</b>: a container (L7–L10) is a long-running process you manage, possibly orchestrated by Kubernetes. Serverless platforms often run your function <i>inside</i> a container or micro-VM (Firecracker) that the provider manages. Knative and OpenFaaS give you serverless on Kubernetes.</li>
+<li><b>Edge computing</b>: run compute near the devices (gateway, on-prem box, base station, MEC) to cut <b>latency</b>, <b>bandwidth</b> (send summaries, not raw streams), and cloud cost, and to keep working when offline. Examples: AWS IoT Greengrass (Lambda/containers on the gateway), Azure IoT Edge, K3s/KubeEdge (Kubernetes at the edge).</li>
+<li><b>Fog / edge / cloud continuum</b>: sensor (µs–ms, µW–mW) → gateway (ms, W) → cloud (tens–hundreds of ms, effectively unlimited compute).</li>
+</ul>
+<div class="lab" id="lab-sls">
+  <div class="lab-title">Serverless vs always-on cost (illustrative prices)</div>
+  <div class="controls">
+    <label>Invocations / month<input type="number" id="sl-n" value="2600000"></label>
+    <label>Duration (ms)<input type="number" id="sl-d" value="120"></label>
+    <label>Memory (MB)<input type="number" id="sl-m" value="256"></label>
+    <label>$ per GB-s<input type="number" id="sl-g" value="0.0000166667" step="0.0000001"></label>
+    <label>$ per 1M requests<input type="number" id="sl-r" value="0.2" step="0.01"></label>
+    <label>Always-on VM ($/h)<input type="number" id="sl-v" value="0.0416" step="0.001"></label>
+  </div>
+  <div id="sl-plot"></div>
+  <div class="output" id="sl-out"></div>
+</div>
+
+<h3 class="toc-item" id="tinyml">On-device AI / TinyML</h3>
+<ul>
+<li><b>Why on device</b>: latency (no round trip), privacy (raw data stays local), bandwidth and energy (sending radio bits often costs more than computing locally), and it works offline. E.g. keyword spotting, gesture recognition from an IMU (L4), anomaly detection on vibration.</li>
+<li><b>Constraints</b>: MCU flash ~1–4 MB, SRAM ~0.3–0.5 MB (ESP32: 520 KB SRAM, see L2–L3), no FPU on some chips, mW power budget.</li>
+<li><b>Techniques</b>: <b>quantisation</b> (float32 → int8 gives 4× smaller and faster integer math), <b>pruning</b> (zero out small weights), <b>knowledge distillation</b> (a small student mimics a large teacher), efficient architectures (depthwise-separable convs, MobileNet), operator fusion.</li>
+<li><b>Tooling</b>: TensorFlow Lite for Microcontrollers / LiteRT, Edge Impulse, ESP-DL, CMSIS-NN, ONNX Runtime. Hardware accelerators: NPUs (e.g. Arm Ethos-U), the ESP32-S3 vector extensions, Google Coral Edge TPU.</li>
+<li><b>Split computing</b>: run the first layers on the device and send compact features to the edge or cloud for the rest.</li>
+</ul>
+<div class="formula">Symmetric int8 quantisation:  scale = max|w| / 127,   q = round(w / scale),   ŵ = q · scale
+Model size ≈ #params × bits / 8   bytes      (+ activations' peak RAM)</div>
+<div class="lab" id="lab-q">
+  <div class="lab-title">Quantisation: size vs error</div>
+  <div class="controls">
+    <label>Parameters (thousands)<input type="number" id="q-p" value="250"></label>
+    <label>Bits per weight<select id="q-b"><option>32</option><option>16</option><option selected>8</option><option>4</option><option>2</option></select></label>
+    <label>Device flash (KB)<input type="number" id="q-f" value="512"></label>
+  </div>
+  <div id="q-plot"></div>
+  <div class="output" id="q-out"></div>
+</div>
+
+<h2 id="lpwan">LPWAN &amp; other IoT radios</h2>
+<p>Complements L16's network classes (WPAN / WLAN / WNAN / WWAN) and BLE.</p>
+<div class="table-wrap"><table>
+<tr><th>Tech</th><th>Spectrum</th><th>Range</th><th>Rate</th><th>Notes</th></tr>
+<tr><td><b>LoRa / LoRaWAN</b></td><td>Unlicensed sub-GHz (EU868, US915, <b>AS923 used in Singapore</b>)</td><td>2–15 km</td><td>0.3–50 kb/s</td><td>Chirp spread spectrum. Spreading factor SF7–12 trades rate for range. Star-of-stars: devices → gateways → network server. Class A/B/C downlink windows. ADR adapts the SF.</td></tr>
+<tr><td><b>Sigfox</b></td><td>Unlicensed sub-GHz</td><td>10–40 km</td><td>100 b/s</td><td>Ultra-narrowband. 12-byte payload, ~140 uplinks/day. Operator model.</td></tr>
+<tr><td><b>NB-IoT</b></td><td>Licensed LTE (200 kHz)</td><td>km (+20 dB coverage)</td><td>~60–250 kb/s</td><td>3GPP Rel-13. PSM / eDRX sleep modes. Deep indoor (meters). No mobility.</td></tr>
+<tr><td><b>LTE-M (Cat-M1)</b></td><td>Licensed LTE (1.4 MHz)</td><td>km</td><td>~1 Mb/s</td><td>Mobility and voice (VoLTE). Trackers and wearables.</td></tr>
+<tr><td><b>Zigbee</b></td><td>2.4 GHz, IEEE 802.15.4</td><td>10–100 m / hop</td><td>250 kb/s</td><td>Mesh. Coordinator / router / end device.</td></tr>
+<tr><td><b>Thread</b></td><td>2.4 GHz, 802.15.4</td><td>mesh</td><td>250 kb/s</td><td><b>IPv6</b> (6LoWPAN) mesh, self-healing, border router to Wi-Fi/Ethernet. Uses RPL-like routing.</td></tr>
+<tr><td><b>Matter</b></td><td>Application layer over Wi-Fi / Thread / Ethernet</td><td>—</td><td>—</td><td>CSA smart-home standard. Commissioning over BLE, local control, multi-admin. Thread + Matter is the modern smart-home stack.</td></tr>
+<tr><td><b>Wi-Fi HaLow (802.11ah)</b></td><td>Sub-GHz</td><td>~1 km</td><td>150 kb/s–Mb/s</td><td>Wi-Fi for IoT, target wake time.</td></tr>
+</table></div>
+<div class="lab" id="lab-lora">
+  <div class="lab-title">LoRa time-on-air &amp; duty-cycle budget</div>
+  <div class="controls">
+    <label>Spreading factor<select id="lo-sf"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option selected>12</option></select></label>
+    <label>Bandwidth (kHz)<select id="lo-bw"><option selected>125</option><option>250</option><option>500</option></select></label>
+    <label>PHY payload (bytes)<input type="number" id="lo-pl" value="20"></label>
+    <label>Coding rate 4/<select id="lo-cr"><option selected>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    <label>Preamble symbols<input type="number" id="lo-pre" value="8"></label>
+    <label>Duty-cycle limit (%)<input type="number" id="lo-dc" value="1" step="0.1"></label>
+  </div>
+  <div class="output" id="lo-out"></div>
+</div>
+
+<h2 id="mqtt5">MQTT 5 &amp; MQTT-SN</h2>
+<p>L6 covers MQTT 3.1.1 concepts (QoS 0/1/2, retain, LWT, wildcards). MQTT 5 (2019) adds:</p>
+<ul>
+<li><b>Reason codes</b> on every ACK (why a publish or subscribe failed), and <b>user properties</b> (key-value metadata like HTTP headers).</li>
+<li><b>Shared subscriptions</b> <code>$share/group/topic</code>: load-balance messages across consumers (like a work queue).</li>
+<li><b>Message expiry</b> interval and <b>session expiry</b> (replaces clean session), <b>topic aliases</b> (an integer replaces a long topic string, saving bytes), <b>request/response</b> (response topic + correlation data), flow control (receive maximum), and <b>will delay</b> interval.</li>
+<li><b>MQTT-SN</b>: a UDP/non-TCP variant for sensor networks (Zigbee, BLE) with topic IDs instead of strings and sleeping-client support.</li>
+<li>Brokers: Mosquitto (used in this repo's <code>labs/mqtt-coap</code>), EMQX, HiveMQ, VerneMQ, AWS IoT Core (MQTT 3.1.1 + 5).</li>
+</ul>
+
+<h2 id="security">IoT security</h2>
+<ul>
+<li><b>Transport</b>: MQTT over <b>TLS</b> (port 8883 rather than 1883), CoAP over <b>DTLS</b> (coaps, port 5684). TLS gives confidentiality, integrity and server authentication.</li>
+<li><b>Mutual TLS (mTLS)</b>: the device also presents a client <b>X.509 certificate</b>. AWS IoT Core issues a per-device cert, attaches an <b>IoT policy</b> (which topics it can publish or subscribe), and binds it to a thing. This is the "Provisioning" layer of the IoT Lens.</li>
+<li><b>PKI</b>: a root CA signs intermediate CAs, which sign device certs. Devices store the private key (ideally in a <b>secure element</b> / TPM / ESP32 eFuse-protected flash) and trust the server's root CA. Revocation via CRL or OCSP.</li>
+<li><b>Device lifecycle</b>: secure boot (verify the firmware signature), flash encryption, signed <b>OTA</b> updates with rollback, unique credentials (no default passwords: the Mirai botnet, 2016), and least-privilege policies.</li>
+<li><b>BLE security</b> (L17): SMP pairing → LTK → session key. LE Secure Connections uses ECDH (P-256). Legacy "Just Works" pairing has no MITM protection.</li>
+<li><b>Container security</b> (L7–L10, Dell): don't run as root, read-only filesystem, drop Linux capabilities, scan images, use Kubernetes Secrets (base64 is <b>not</b> encryption: enable encryption at rest), NetworkPolicies, RBAC.</li>
+<li>References: OWASP IoT Top 10, ETSI EN 303 645 (consumer IoT baseline), Singapore <b>Cybersecurity Labelling Scheme (CLS)</b> for IoT devices.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>TLS 1.3 handshake step</th><th>What happens</th></tr>
+<tr><td>ClientHello</td><td>Cipher suites + ephemeral ECDHE key share</td></tr>
+<tr><td>ServerHello + {Certificate, CertificateVerify, Finished}</td><td>Server key share. Server proves it owns the cert's private key. Everything after ServerHello is encrypted.</td></tr>
+<tr><td>(mTLS) {Certificate, CertificateVerify}</td><td>Client (device) proves its identity</td></tr>
+<tr><td>{Finished}</td><td>Both derive session keys from ECDHE (forward secrecy). Application data (MQTT CONNECT) follows.</td></tr>
+</table></div>
+
+<h2 id="kalman">Kalman filter (1-D)</h2>
+<p>The complementary filter in L4 blends a gyro-integrated angle (good short-term, drifts) with an accelerometer angle (noisy, but no drift) using a fixed α. A <b>Kalman filter</b> chooses the blend weight from the noise statistics and tracks its own uncertainty P.</p>
+<div class="formula">Predict:  x⁻ = x + ω_gyro·Δt          P⁻ = P + Q          (Q = gyro noise variance × Δt²)
+Update:   K = P⁻ / (P⁻ + R)            x = x⁻ + K·(z_accel − x⁻)        P = (1 − K)·P⁻
+<span class="note">With constant Q and R, K converges to a steady value K∞. The filter then <b>is</b> a complementary filter with α = 1 − K∞. A 2-state version (angle, gyro bias) also learns the bias, as in the classic "Kalman for IMU" code.</span></div>
+<div class="lab" id="lab-kf">
+  <div class="lab-title">Kalman vs complementary vs raw sensors</div>
+  <div class="controls">
+    <label>Gyro noise σ_g (°/s)<input type="number" id="kf-g" value="2" step="0.5"></label>
+    <label>Gyro bias (°/s)<input type="number" id="kf-b" value="1.5" step="0.5"></label>
+    <label>Accel angle noise σ_a (°)<input type="number" id="kf-a" value="4" step="0.5"></label>
+    <label>Complementary α<input type="number" id="kf-al" value="0.98" step="0.01" min="0" max="1"></label>
+    <label>Q scale<input type="number" id="kf-q" value="1" step="0.5"></label>
+  </div>
+  <div id="kf-plot"></div>
+  <div id="kf-k"></div>
+  <div class="output" id="kf-out"></div>
+</div>
+
+<h2 id="more">Other useful background</h2>
+<ul>
+<li><b>Digital twins / device shadows</b>: the cloud keeps a JSON "desired vs reported" state per device (AWS IoT Device Shadow, Azure Device Twin). Apps write desired state, and the device syncs when it's online.</li>
+<li><b>Time-series databases</b> for telemetry: InfluxDB, TimescaleDB, AWS Timestream. Dashboards: Grafana.</li>
+<li><b>Stream processing</b>: Kafka / Kinesis + Flink / Spark Streaming for windowed aggregates and anomaly detection.</li>
+<li><b>Helm</b> (Kubernetes package manager), <b>HPA</b> (horizontal pod autoscaler on CPU or custom metrics), <b>Ingress</b> (L7 HTTP routing, an API-gateway-like front for Services), <b>service mesh</b> (Istio/Linkerd: mTLS between pods, retries, canary traffic splitting by percentage).</li>
+<li><b>GNSS</b>: trilateration from 4+ satellites (x, y, z + receiver clock bias). It's the same least-squares problem as L12, with the clock bias as an extra unknown, like TDoA.</li>
+</ul>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/extras.js"></script>
+</body>
+</html>

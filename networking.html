@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Networking · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="networking">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Networking for IoT: BLE &amp; Mesh</h1>
+<p class="lead">L16 Networking for IoT I (spectrum, BLE radio, energy) · L17 Networking for IoT II (BLE host stack, wireless mesh, route metrics)</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="networking"></div>
+
+<h2>Choosing a network</h2>
+<div class="table-wrap"><table>
+<tr><th>Class</th><th>Coverage</th><th>Common link</th></tr>
+<tr><td><b>WPAN</b> (personal)</td><td>Around a person</td><td>Bluetooth accessory → phone</td></tr>
+<tr><td><b>WLAN</b> (local)</td><td>Room or building</td><td>Wi-Fi device → access point</td></tr>
+<tr><td><b>WNAN</b> (neighbourhood)</td><td>Neighbourhood</td><td>Utility meter → collector</td></tr>
+<tr><td><b>WWAN</b> (wide)</td><td>City or region</td><td>Cellular device → operator network</td></tr>
+</table></div>
+<ul>
+<li>Device requirements differ: a wearable sends small updates to a nearby phone on a small battery. An indoor camera streams continuous video to a building AP from a wall outlet. A remote water meter sends occasional readings to a distant gateway on a long-life battery.</li>
+<li><b>Peak data rate</b> and <b>maximum range</b> are different operating points. Check the <b>achievable rate at the distance you need</b>.</li>
+<li>Market (IoT Analytics, Feb 2026): <b>21.1 billion</b> connected IoT devices at end-2025. Enterprise IoT market <b>US$324B (2025) → US$369B (2026 forecast)</b>.</li>
+</ul>
+
+<h3 class="toc-item">Spectrum</h3>
+<div class="cols-2">
+<div class="card"><h3>Licensed</h3>Needs regulator permission. E.g. cellular.</div>
+<div class="card"><h3>Licence-exempt (ISM)</h3>Shared under local rules: Wi-Fi, BLE, LoRa, Sigfox. ISM 2.4, 5.8, 24 GHz. Sub-GHz: Europe 433/868 MHz, Americas 915 MHz, <b>Singapore 433, 868, 920 MHz</b>.</div>
+</div>
+<p><b>TV white space</b> reuses idle TV channels where local rules allow. Band choice affects <b>range, bandwidth and antenna size</b>. Separate bands → easier filtering. Overlapping bands → possible interference.</p>
+
+<h3 class="toc-item">Modulation &amp; OFDM</h3>
+<ul>
+<li><b>BPSK</b>: two phases (0° = bit 0, 180° = bit 1) → 1 bit/symbol. <b>QPSK</b>: four phases → <b>2 bits/symbol</b> (00, 01, 10, 11). Frequency and amplitude stay constant.</li>
+<li><b>FSK</b>: two frequencies for 0 and 1, same amplitude. <b>BLE uses Gaussian FSK (GFSK)</b>, which smooths the frequency transitions.</li>
+<li><b>OFDM</b> splits one channel into subcarriers. Each data subcarrier carries its own bit group (e.g. a QPSK pair) at the same time.</li>
+</ul>
+<div class="lab" id="lab-mod">
+  <div class="lab-title">Modulation waveform viewer</div>
+  <div class="controls">
+    <label>Bits<input type="text" id="md-bits" value="0110"></label>
+    <label>Scheme<select id="md-s"><option value="bpsk">BPSK</option><option value="qpsk">QPSK</option><option value="fsk">Binary FSK</option></select></label>
+    <label>Carrier cycles / symbol<input type="number" id="md-c" value="2" min="1"></label>
+  </div>
+  <div id="md-plot"></div>
+  <div class="output" id="md-out"></div>
+</div>
+
+<h3 class="toc-item">Range &amp; antenna size</h3>
+<ul>
+<li><b>Lower frequencies</b> (VLF–HF) travel farther, with ground wave at LF/MF and sky wave at HF, and pass through walls better. <b>Higher frequencies</b> (UHF–EHF) are absorbed and blocked more, and <b>line of sight</b> often matters.</li>
+<li><b>Antenna size ∝ wavelength</b>, typically λ/2 or λ/4. At mmWave the antennas are tiny, so <b>massive MIMO</b> arrays become possible.</li>
+<li>Array element spacing d: adjacent phase step = 2π·d·sin θ / λ. Steps that differ by 2π give the <b>same steering vector</b> (ambiguity). With <b>d ≤ λ/2</b> the step is limited to [−π, π], so wide-angle steering is unambiguous. At d = λ, −30° and +30° look identical. At d = λ/2, only the end directions ±90° match.</li>
+</ul>
+<div class="lab" id="lab-ant">
+  <div class="lab-title">Wavelength, antenna length &amp; array ambiguity</div>
+  <div class="controls">
+    <label>Frequency (MHz)<input type="number" id="an-f" value="2440"></label>
+    <label>Spacing d / λ<input type="number" id="an-d" value="1" step="0.25"></label>
+    <label>Angle θ (°)<input type="number" id="an-t" value="30"></label>
+  </div>
+  <div class="output" id="an-out"></div>
+</div>
+
+<h2>Bluetooth Low Energy</h2>
+<div class="cols-2">
+<div class="card"><h3>Bluetooth Classic (BR/EDR)</h3>~10–100 m, 2.4 GHz ISM, <b>1 MHz</b> spacing (79 ch) with hopping. BR 1 Mb/s GFSK. EDR 2 or 3 Mb/s PSK. Class 1 up to 100 mW. All traffic is on hopping data channels.</div>
+<div class="card"><h3>BLE (Bluetooth 4.0+, "Wibree", Nokia 2006)</h3>Small, discrete data. New PHY, <b>advertising</b> for discovery and connection setup, asynchronous connectionless MAC, <b>GATT</b>, client/server model. Up to 2 Mb/s (optional). Room scale ~10 m. Months to years of battery at ~100 kB/day. Smartphones act as gateways.</div>
+</div>
+
+<h3 class="toc-item">PHY: channels &amp; hopping</h3>
+<div class="formula">2.4 GHz ISM · 40 channels × 2 MHz · GFSK
+Advertising: ch 37 = 2402 MHz · ch 38 = 2426 MHz · ch 39 = 2480 MHz
+Data ch k (0–10) → 2404 + 2k MHz        Data ch k (11–36) → 2428 + 2(k − 11) MHz
+Hop model: f_next = (f_current + hop) mod 37      e.g. (35 + 5) mod 37 = 3
+<span class="note">The three advertising channels sit in the gaps between Wi-Fi channels 1, 6 and 11. AFH removes data channels with persistent interference from the hop set.</span></div>
+<div class="lab" id="lab-hop">
+  <div class="lab-title">Channel map, hopping &amp; adaptive frequency hopping</div>
+  <div class="controls">
+    <label>Start channel<input type="number" id="hp-s" value="35" min="0" max="36"></label>
+    <label>Hop increment<input type="number" id="hp-h" value="5" min="1" max="36"></label>
+    <label>Connection events<input type="number" id="hp-n" value="16"></label>
+    <label>Busy Wi-Fi channel<select id="hp-w"><option value="0">none</option><option value="1" selected>Wi-Fi 1 (2412 MHz)</option><option value="6">Wi-Fi 6 (2437 MHz)</option><option value="11">Wi-Fi 11 (2462 MHz)</option><option value="1,6,11">1 + 6 + 11</option></select></label>
+    <label>AFH<select id="hp-a"><option value="on">on</option><option value="off">off</option></select></label>
+  </div>
+  <div id="hp-strip" class="hop-strip"></div>
+  <div id="hp-plot"></div>
+  <div class="output" id="hp-out"></div>
+</div>
+
+<h3 class="toc-item">Advertising &amp; Link Layer roles</h3>
+<ul>
+<li><b>Advertiser</b> sends short packets on ch 37/38/39. Packets are either <b>connectable</b> (<code>ADV_IND</code>: find me and connect) or <b>broadcast only</b> (share data without a connection, e.g. "31.5 °C").</li>
+<li><b>Scanner</b> listens. A packet is received only when the <b>time and channel both match</b> (separate schedules).</li>
+<li><b>Initiator</b> (phone) sends <code>CONNECT_REQ</code> on the <b>same advertising channel</b>. Phone becomes <b>Central</b> (legacy: master), sensor becomes <b>Peripheral</b> (slave).</li>
+<li><b>Broadcaster → Observer(s)</b>: no connection, many observers can receive the same data.</li>
+<li>An advertising capture shows the packet type (ADV_IND), advertiser address, and AD data (flags, appearance, Tx power, service UUID).</li>
+</ul>
+<div class="lab"><div class="lab-title">Sort the BLE roles</div><div id="roles-game"></div></div>
+
+<h3 class="toc-item">Stack: controller vs host</h3>
+<div class="table-wrap"><table>
+<tr><th>Part</th><th>Layer</th><th>Job</th></tr>
+<tr><td rowspan="2"><b>Controller</b></td><td>PHY</td><td>Radio: 40 × 2 MHz channels, GFSK</td></tr>
+<tr><td>Link Layer</td><td>Advertising, scanning, creating and maintaining connections</td></tr>
+<tr><td colspan="3" style="text-align:center"><b>HCI</b>: standard interface. Host sends <b>commands</b> (e.g. start advertising), controller returns <b>events</b>. Data also crosses HCI.</td></tr>
+<tr><td rowspan="5"><b>Host</b></td><td>L2CAP</td><td>Multiplexes host protocols over one connection with a <b>channel ID (CID)</b>: ATT = <b>0x0004</b>, SMP = <b>0x0006</b></td></tr>
+<tr><td>ATT</td><td>Read, write and update attribute values (client ↔ server)</td></tr>
+<tr><td>SMP</td><td>Pairing and keys (encryption)</td></tr>
+<tr><td>GAP</td><td>Control plane: discover, connect, broadcast, secure connections</td></tr>
+<tr><td>GATT</td><td>Data organisation: services → characteristics → descriptors, identified by UUID, over ATT</td></tr>
+</table></div>
+<div class="lab"><div class="lab-title">Host or controller?</div><div id="stack-game"></div></div>
+
+<h3 class="toc-item">GATT &amp; ATT messages</h3>
+<ul>
+<li><b>Notification</b>: server → client, <b>no ATT reply</b>. <b>Indication</b>: the client <b>confirms</b>.</li>
+<li><b>Heart Rate Service</b> groups characteristics. <b>CCCD</b> (Client Characteristic Configuration Descriptor): write <b>0x0001</b> to enable notifications.</li>
+<li><b>Opcode</b> = first byte. Multi-byte fields are <b>little-endian</b> (low byte first): handle 0x8005 → <code>05 80</code>.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Message</th><th>Opcode</th><th>Slide example (hex)</th><th>Meaning</th></tr>
+<tr><td>Read Request</td><td>0x0A</td><td><code>0A 05 80</code></td><td>Read handle 0x8005 (Body Sensor Location)</td></tr>
+<tr><td>Read Response</td><td>0x0B</td><td><code>0B 02</code></td><td>Value 0x02 = wrist</td></tr>
+<tr><td>Write Request</td><td>0x12</td><td><code>12 03 80 01 00</code></td><td>Write 0x0001 to CCCD 0x8003 (enable notifications)</td></tr>
+<tr><td>Write Response</td><td>0x13</td><td><code>13</code></td><td>Write succeeded</td></tr>
+<tr><td>Handle Value Notification</td><td>0x1B</td><td><code>1B 02 80 00 48</code></td><td>Handle 0x8002, flags 0x00 (8-bit HR), 0x48 = 72 bpm</td></tr>
+</table></div>
+<div class="formula">L2CAP frame = Length (2 B, LE) + CID (2 B, LE) + payload
+Notification above → 05 00 04 00 1B 02 80 00 48       (length 5, CID 0x0004 → ATT)
+<span class="note">Path of one reading: ATT notification → L2CAP adds CID → HCI → controller → radio → phone controller → HCI → L2CAP reads CID → ATT → app shows 72 bpm.</span></div>
+<div class="lab" id="lab-att">
+  <div class="lab-title">ATT / L2CAP packet builder &amp; decoder</div>
+  <div class="controls">
+    <label>Message<select id="at-op">
+      <option value="0A">Read Request (0x0A)</option><option value="0B">Read Response (0x0B)</option>
+      <option value="12">Write Request (0x12)</option><option value="13">Write Response (0x13)</option>
+      <option value="1B" selected>Notification (0x1B)</option><option value="1D">Indication (0x1D) · Extra</option>
+      <option value="01">Error Response (0x01) · Extra</option></select></label>
+    <label>Handle (hex)<input type="text" id="at-h" value="8002"></label>
+    <label>Value bytes (hex, as sent)<input type="text" id="at-v" value="00 48"></label>
+    <label>Wrap in L2CAP<select id="at-l"><option value="1">yes</option><option value="0">no</option></select></label>
+  </div>
+  <div class="output" id="at-out"></div>
+  <div class="controls" style="margin-top:10px">
+    <label style="flex:1">Decode hex (L2CAP or bare ATT)<input type="text" id="at-d" value="05 00 04 00 1B 02 80 00 48" style="width:100%"></label>
+  </div>
+  <div class="output" id="at-dec"></div>
+</div>
+
+<h3 class="toc-item">Security: SMP, LTK &amp; bonding</h3>
+<ul>
+<li><b>Pairing</b> (SMP, e.g. LE Secure Connections) generates a <b>Long Term Key (LTK)</b>. The Link Layer derives a <b>session key</b> from the LTK to encrypt the current connection.</li>
+<li><b>Bonding</b>: both devices <b>save the LTK</b>. On reconnect they derive a <b>fresh session key</b> from the stored LTK, with no re-pairing.</li>
+<li>Protected subscription: the phone writes 0x0001 to CCCD → the sensor replies <b>Insufficient Authentication (0x05)</b> → the devices pair and encrypt the link → the phone <b>retries the same write</b> → Write Response (0x13) → notifications start.</li>
+</ul>
+
+<h3 class="toc-item">Energy &amp; duty cycle</h3>
+<ul>
+<li>Strategy: <b>low peak current</b>, <b>small packets</b>, and a <b>minimal duty cycle</b> while still meeting latency needs. TX and RX draw much more current than sleep.</li>
+<li><b>TI CC2541</b> (AN092): connection interval <b>7.5 ms – 4 s in 1.25 ms steps</b>. Power modes: <b>PM1 270 µA</b> (4 µs wake-up), <b>PM2 1 µA</b> (sleep timer), <b>PM3 0.5 µA</b> (external wake). Supply 2.0–3.6 V. In one connection event, stages 4 and 6 are RX and TX.</li>
+</ul>
+<div class="formula">Average current  I_avg = (I_active·t_active + I_sleep·(T_int − t_active)) / T_int
+Duty cycle = t_active / T_int        Battery life ≈ capacity (mAh) / I_avg (mA)  hours
+<span class="note">Energy = V·I·t. Longer connection interval → lower I_avg but higher latency.</span></div>
+<div class="lab" id="lab-batt">
+  <div class="lab-title">BLE battery-life calculator</div>
+  <div class="controls">
+    <label>Active current (mA)<input type="number" id="bt-ia" value="8" step="0.5"></label>
+    <label>Active time per event (ms)<input type="number" id="bt-ta" value="2.5" step="0.1"></label>
+    <label>Sleep current (µA)<input type="number" id="bt-is" value="1" step="0.5"></label>
+    <label>Connection interval (ms)<input type="number" id="bt-T" value="1000" step="1.25"></label>
+    <label>Battery (mAh)<input type="number" id="bt-c" value="230"></label>
+    <label>Supply (V)<input type="number" id="bt-v" value="3" step="0.1"></label>
+  </div>
+  <div id="bt-plot"></div>
+  <div class="output" id="bt-out"></div>
+</div>
+
+<h2>Wireless mesh networks</h2>
+<ul>
+<li><b>Mesh</b>: some devices <b>relay</b> (forward) messages for others. A <b>hop</b> is one transfer between neighbours. A <b>gateway</b> links the mesh to another network. <b>Airtime</b> = time spent transmitting.</li>
+<li>Compare: <b>access network</b> (devices join an AP or base station), <b>direct link</b> (BLE sensor ↔ phone), <b>ad hoc mesh</b> (direct links without a fixed AP, relays make multi-hop paths).</li>
+<li>Examples: <b>mesh Wi-Fi</b> (APs relay toward the Internet gateway), <b>Bluetooth Mesh</b> (Silvair office lighting retrofit: occupancy and daylight sensors, group control), <b>mesh sensor network</b>, <b>NYC Mesh</b> (home → rooftop radio → hub → supernode, e.g. Supernode 10 at 111 8th Ave → Internet).</li>
+<li>Why mesh? <b>Extended range</b> (short hops), <b>redundancy / self-healing</b> (alternate paths when a relay fails), <b>flexible deployment</b> (routing picks links, scheduling picks when to transmit).</li>
+</ul>
+
+<h3 class="toc-item">Managed flooding (Bluetooth Mesh)</h3>
+<p>A switch sends "dim the lights" to a <b>group address</b>. Selected relays rebroadcast. <b>TTL</b> = hop limit carried in the message. A relay <b>decreases TTL by 1</b> before forwarding. Nodes <b>ignore copies already seen</b>: they act on the first copy and discard duplicates.</p>
+<div class="lab" id="lab-flood">
+  <div class="lab-title">Managed flooding with TTL</div>
+  <div class="controls">
+    <label>Initial TTL<input type="number" id="fl-t" value="3" min="1" max="8"></label>
+    <label>Relay R2 enabled<select id="fl-r2"><option value="1">yes</option><option value="0">no (failed)</option></select></label>
+    <label>Show step<input type="range" id="fl-s" min="0" max="8" value="8"></label>
+  </div>
+  <div id="fl-svg"></div>
+  <div class="output" id="fl-out"></div>
+</div>
+
+<h2>Route selection</h2>
+<ul>
+<li><b>Routing</b> chooses a path (e.g. A–B–D). <b>Forwarding</b> moves a packet one hop to the <b>next hop</b>.</li>
+<li>Why wireless routing is hard: forwarding costs <b>battery</b> (relays sleep), <b>movement</b> and weak signals change neighbours, <b>interference</b> loses packets, delivery can differ by <b>direction</b> (asymmetric links: data and ACK go opposite ways), plus QoS needs (reliability, minimum throughput, maximum delay).</li>
+<li>Model the network as a <b>graph</b>: node = device, edge = usable link, weight = cost. <b>Dijkstra</b> finds the lowest-total-weight path.</li>
+<li><b>Shared spectrum</b>: when nearby hops cannot transmit together, an n-hop route needs n slots per packet, so <b>wireless throughput ≈ 1/n</b> (wired stays 1).</li>
+</ul>
+<div class="lab" id="lab-dijk">
+  <div class="lab-title">Dijkstra step by step</div>
+  <p class="small muted">One edge per line: <code>u v weight</code> (undirected). Default = slide graph: S–A–D costs 3 + 2 = 5, S–B–C–D costs 1 + 2 + 1 = 4.</p>
+  <div class="cols-2">
+    <div>
+      <textarea id="dj-e" rows="6">S A 3
+A D 2
+S B 1
+B C 2
+C D 1</textarea>
+      <div class="controls"><label>Source<input type="text" id="dj-s" value="S"></label><label>Destination<input type="text" id="dj-d" value="D"></label></div>
+    </div>
+    <div id="dj-svg"></div>
+  </div>
+  <div class="output" id="dj-out"></div>
+</div>
+
+<h3 class="toc-item">Route metrics: hop count → ETX → ETT</h3>
+<div class="table-wrap"><table>
+<tr><th>Metric</th><th>Route score</th><th>Slide example: A–B–C (2 Mb/s 100%, 5 Mb/s 50%) vs A–D–C (4 Mb/s 51%, 20 Mb/s 51%)</th></tr>
+<tr><td>1 · Hop count</td><td>number of links</td><td>Both 2. Tie (and it ignores link quality).</td></tr>
+<tr><td>2 · Bottleneck delivery</td><td>min link delivery (higher better)</td><td>min(100, 50) = 50% vs min(51, 51) = 51% → picks <b>A–D–C</b></td></tr>
+<tr><td>3 · End-to-end delivery</td><td>∏ link delivery (one attempt per hop)</td><td>1.00 × 0.50 = 50% vs 0.51² = 26.01% → picks <b>A–B–C</b></td></tr>
+<tr><td>4 · ETX</td><td>Σ 1/(d_f·d_r)</td><td>1/1 + 1/0.5 = <b>3.00</b> vs 1/0.51 + 1/0.51 = <b>3.92</b> attempts → <b>A–B–C</b>. Throughput 1/ETX = 0.333 vs 0.255 packets/slot</td></tr>
+<tr><td>5 · ETT</td><td>Σ ETX·S/B</td><td>20-byte packet (160 bit): 80/1.00 + 32/0.50 = <b>144 µs</b> vs 40/0.51 + 8/0.51 = <b>94.1 µs</b> → <b>A–D–C</b></td></tr>
+</table></div>
+<div class="formula">Link ETX = 1 / (d_f × d_r)      d_f = data delivery ratio, d_r = ACK delivery ratio
+Route ETX = Σ link ETX         Route throughput ≈ 1 / route ETX  packets per slot
+Link ETT = ETX × S / B          S = packet size (bits), B = link bit rate (bit/s);  route ETT = Σ link ETT
+<span class="note">ETX captures loss and asymmetry but not bit rate, packet size or spatial reuse (distant links can transmit together). Delivery varies with interference, time and load. "A–B–C needs fewer attempts. A–D–C uses less airtime."</span></div>
+<div class="lab" id="lab-route">
+  <div class="lab-title">Route metric comparator</div>
+  <p class="small muted">One link per line: <code>u v rate_Mbps d_f [d_r]</code> (undirected, d_r defaults to 1). All simple paths are enumerated.</p>
+  <div class="cols-2">
+    <div>
+      <textarea id="rt-e" rows="6">A B 2 1.0
+B C 5 0.5
+A D 4 0.51
+D C 20 0.51</textarea>
+      <div class="controls">
+        <label>From<input type="text" id="rt-s" value="A"></label><label>To<input type="text" id="rt-d" value="C"></label>
+        <label>Packet (bytes)<input type="number" id="rt-p" value="20"></label>
+      </div>
+    </div>
+    <div id="rt-svg"></div>
+  </div>
+  <div class="output" id="rt-out"></div>
+</div>
+
+<div class="callout exam"><b>Exam pattern.</b> Given a small graph with rates and delivery ratios: compute the per-link ETX and ETT, sum them per route, then state which route each metric picks and why they disagree. Remember to check whether ACK loss (d_r) is given.</div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>BLE 5</b>: LE 2M PHY (2 Mb/s), <b>LE Coded PHY</b> (125/500 kb/s with FEC, ~4× range), extended advertising on secondary channels, <b>Channel Selection Algorithm #2</b> (pseudo-random hop, replaces the "+hop mod 37" model). BLE 5.1 adds direction finding (AoA/AoD, ties to L12). BLE 5.2 adds LE Audio and isochronous channels. <b>Channel Sounding</b> (5.4/6.0) does phase-based and round-trip-time ranging, like UWB TWR.</li>
+<li>Real AFH (CSA#1): if the hopped channel is unused, it is remapped to <code>used[unmapped mod numUsed]</code>. The lab above uses this rule.</li>
+<li><b>Connection parameters</b>: connection interval, <b>peripheral latency</b> (events the peripheral may skip while sleeping) and <b>supervision timeout</b> (link declared lost).</li>
+<li>Other ATT opcodes: Error Response 0x01 (request opcode, handle, error code), Indication 0x1D, Handle Value Confirmation 0x1E, Find Information 0x04, Read By Type 0x08, Read By Group Type 0x10 (service discovery). Default ATT_MTU = 23 bytes → 20 bytes of notification payload.</li>
+<li>16-bit SIG UUIDs: Heart Rate Service 0x180D, Heart Rate Measurement 0x2A37, Body Sensor Location 0x2A38, CCCD 0x2902. They expand into the base UUID 0000xxxx-0000-1000-8000-00805F9B34FB.</li>
+<li><b>Mesh routing protocols</b>: AODV (reactive, on-demand route discovery), OLSR (proactive link-state), RPL (IPv6 routing for low-power and lossy networks, used by Thread/6LoWPAN, builds a DODAG toward a root with an objective function such as ETX), and 802.11s for Wi-Fi mesh (HWMP with an airtime metric similar to ETT). See also the <a href="extras.html#lpwan">LPWAN comparison</a>.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/networking.js"></script>
+</body>
+</html>

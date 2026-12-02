@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MQTT &amp; CoAP · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="protocols">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>IoT application protocols: MQTT &amp; CoAP</h1>
+<p class="lead">L6 IoT Protocols · hands-on: <code>labs/mqtt-coap</code> in the repo</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="protocols"></div>
+
+<h2>Preliminaries</h2>
+<p>A <b>protocol</b> defines (1) the <b>format and order of messages</b> exchanged between communicating entities and (2) the <b>actions taken</b> when a message or other event is sent or received (Kurose &amp; Ross). Examples: Wi-Fi CSMA/CA, cellular handover, and the serial protocols UART, I²C and SPI.</p>
+<div class="table-wrap"><table>
+<tr><th>OSI (7)</th><th>TCP/IP (5)</th><th>Role</th><th>Examples</th></tr>
+<tr><td>Application</td><td rowspan="3">Application</td><td>User-facing apps</td><td rowspan="3">HTTP, MQTT, CoAP</td></tr>
+<tr><td>Presentation</td><td>Encryption, compression, data format</td></tr>
+<tr><td>Session</td><td>Maintain the connection</td></tr>
+<tr><td>Transport</td><td>Transport</td><td>End-to-end delivery</td><td>TCP (reliable), UDP (unreliable)</td></tr>
+<tr><td>Network</td><td>Network</td><td>Path the data takes</td><td>IP</td></tr>
+<tr><td>Data link</td><td>Link</td><td>Frame format, access</td><td>Ethernet, Wi-Fi MAC</td></tr>
+<tr><td>Physical</td><td>Physical</td><td>Raw bits over the medium</td><td>Voltages, radio</td></tr>
+</table></div>
+<div class="callout exam"><span class="label">Slide question</span><b>Which layer(s) does I²C live in?</b> The <b>physical</b> layer (open-drain wires, voltage levels, SCL timing) and the <b>data-link</b> layer (START/STOP framing, 7-bit addressing, ACK/NACK). It has no network or transport layer.</div>
+
+<h3 class="toc-item">HTTP review</h3>
+<ul>
+<li>Simple, extensible, <b>stateless</b> (but not sessionless: cookies), <b>request–response</b>, <b>text-based</b> messages, built on <b>TCP</b>. Methods: GET, POST, PUT, DELETE.</li>
+<li><b>HTTP-based protocols</b> (SOAP = HTTP + XML; WebSocket = HTTP handshake then a persistent full-duplex TCP connection; Streamable HTTP in MCP). Pros: text (user friendly), reliable (TCP), <b>firewall-friendly ports</b>. Cons: <b>high overhead</b>, poor for streaming and real time.</li>
+<li><b>Protocols directly on TCP/UDP</b> (FTP, SMTP, <b>MQTT on TCP</b>, <b>CoAP on UDP</b>). Pros: low overhead, good for real time and streaming. Cons: specific ports can be blocked by firewalls.</li>
+</ul>
+
+<h2>MQTT</h2>
+<ul>
+<li>Invented in <b>1999</b> by Andy Stanford-Clark (IBM) and Arlen Nipper (Arcom) to monitor oil pipelines over costly <b>satellite</b> links (SCADA). Requirements: simple to implement, low bandwidth, QoS, data-agnostic, aware of continuous sessions. Opened by IBM in 2010. MQTT 3.1.1 (OASIS, 2014), <b>MQTT 5.0 (2019)</b>.</li>
+<li><b>Publish/subscribe</b> with a <b>client/broker</b> model. Operations: CONNECT/DISCONNECT, PUBLISH/SUBSCRIBE, PING (keep-alive).</li>
+<li>Design: <b>on top of TCP</b> (reliable, connection-based) · <b>binary</b> (efficient to parse) · <b>bi-directional</b> · event-driven <b>push</b> from the broker · low latency · <b>3 QoS levels</b>.</li>
+<li><b>Pub/sub decouples</b> publishers and subscribers in <b>space</b> (they don't know each other's address), <b>time</b> (they needn't be online together, with retained or persistent sessions) and <b>synchronisation</b> (asynchronous, non-blocking). Scale with a <b>broker cluster</b> to avoid a single point of failure.</li>
+</ul>
+
+<h3 class="toc-item">QoS levels</h3>
+<div class="table-wrap"><table>
+<tr><th>QoS</th><th>Guarantee</th><th>Packet flow (per hop: publisher→broker, broker→subscriber)</th></tr>
+<tr><td>0</td><td><b>At most once</b> (fire and forget). Can be lost.</td><td>PUBLISH</td></tr>
+<tr><td>1</td><td><b>At least once</b>. Duplicates possible.</td><td>PUBLISH → PUBACK (resend with the DUP flag until a PUBACK arrives)</td></tr>
+<tr><td>2</td><td><b>Exactly once</b></td><td>PUBLISH → PUBREC → PUBREL → PUBCOMP (4-way handshake)</td></tr>
+</table></div>
+<ul>
+<li>The spec models each hop as a <b>sender/receiver pair</b> (publisher→broker, broker→subscriber), not end-to-end. The effective end-to-end QoS is min(publish QoS, subscription QoS) <span class="badge-extra">Extra</span>.</li>
+<li><b>Ownership transfer</b>: the receiver may send PUBACK (QoS 1) or PUBREC (QoS 2) <i>before</i> it completes delivery. Once the sender gets that packet, <b>ownership of the message passes to the receiver</b>, which simplifies the logic.</li>
+<li>For QoS 2, the guarantee is either <b>only one copy at the broker</b> (Method A) or <b>only one copy at the subscriber</b> (Method B). Which one is implementation-specific.</li>
+<li>The <b>DUP</b> flag marks a re-delivery.</li>
+</ul>
+<div class="lab" id="lab-qos">
+  <div class="lab-title">QoS handshake simulator (one hop)</div>
+  <div class="controls">
+    <label>QoS<select id="q-qos"><option>0</option><option selected>1</option><option>2</option></select></label>
+    <label>Fault injected<select id="q-fault">
+      <option value="none">No loss</option>
+      <option value="msg">First PUBLISH lost</option>
+      <option value="ack" selected>First ACK (PUBACK/PUBREC) lost</option>
+      <option value="rel">First PUBREL lost (QoS 2)</option>
+      <option value="comp">First PUBCOMP lost (QoS 2)</option>
+    </select></label>
+  </div>
+  <div id="q-diagram"></div>
+  <div class="output" id="q-out"></div>
+</div>
+
+<h3 class="toc-item">Topics and wildcards</h3>
+<ul>
+<li>Hierarchical UTF-8 strings separated by <code>/</code>. <b>No leading slash</b>: prefer <code>myhome/groundfloor</code> to <code>/myhome/groundfloor</code>.</li>
+<li><code>+</code> matches exactly <b>one level</b>. <code>#</code> matches <b>all remaining levels</b> (including the parent) and must be last.</li>
+<li>Wildcards are only allowed in <b>subscriptions</b>, never in publish topics.</li>
+</ul>
+<div class="lab" id="lab-topic">
+  <div class="lab-title">Topic filter matcher</div>
+  <div class="controls">
+    <label>Subscription filter<input type="text" id="t-filter" value="sutd/+/mood" style="width:220px"></label>
+  </div>
+  <label class="small muted">Topics to test (one per line)</label>
+  <textarea id="t-topics" rows="6">sutd/team1/mood
+sutd/team14/mood
+sutd/team1/mood/extra
+sutd/mood
+/sutd/team1/mood
+home/livingroom/temperature</textarea>
+  <div class="output" id="t-out" style="margin-top:8px"></div>
+</div>
+
+<h3 class="toc-item">Retained messages &amp; Last Will</h3>
+<ul>
+<li><b>Retained message</b>: the broker keeps the <b>latest</b> retained message per topic and sends it <b>immediately to new subscribers</b>. Example: a thermostat publishes <code>home/livingroom/temperature</code> with retain, so new subscribers know the current temperature at once. AWS IoT supports it with no wildcards, extra cost and a storage limit. <b>Clear it</b> by publishing a <b>zero-length retained</b> message to the same topic.</li>
+<li><b>Last Will &amp; Testament (LWT)</b>: set at <b>CONNECT</b> (will topic, payload, QoS, retain). The broker publishes it if the client disconnects <b>ungracefully</b> (keep-alive timeout or network drop), <b>not</b> after a clean DISCONNECT. Example: <code>home/livingroom/thermostatStatus</code> = "Offline".</li>
+</ul>
+<div class="callout exam"><span class="label">In-class activity answers</span>
+<b>Q1</b> How should you publish so the instructor sees your mood later? To <code>sutd/teamx/mood</code> <b>with the retain flag</b>.<br>
+<b>Q2</b> One subscription for every team? <code>sutd/+/mood</code> (or <code>sutd/#</code>).<br>
+<b>Q3</b> Remove your message so a re-subscriber doesn't see it? Publish an <b>empty (zero-byte) retained</b> message to the same topic.<br>
+<b>Q4</b> Send a last will? Set the <b>Will topic and message in CONNECT</b>, then drop the connection without DISCONNECT.</div>
+
+<div class="lab" id="lab-broker">
+  <div class="lab-title">Mini broker simulator (retain, wildcards, LWT)</div>
+  <p class="small muted">Three clients: A, B and C. Every client starts connected. Try the in-class activity: A publishes a retained mood, C subscribes later, A dies ungracefully.</p>
+  <div class="controls">
+    <label>Client<select id="b-client"><option>A</option><option>B</option><option>C</option></select></label>
+    <label>Topic / filter<input type="text" id="b-topic" value="sutd/team1/mood" style="width:200px"></label>
+    <label>Payload<input type="text" id="b-payload" value="happy" style="width:110px"></label>
+    <label class="inline"><input type="checkbox" id="b-retain" checked> retain</label>
+  </div>
+  <div class="controls">
+    <button class="btn" data-act="pub">Publish</button>
+    <button class="btn secondary" data-act="sub">Subscribe</button>
+    <button class="btn secondary" data-act="will">Set LWT (topic + payload) and reconnect</button>
+    <button class="btn secondary" data-act="disc">Clean DISCONNECT</button>
+    <button class="btn bad" data-act="drop">Network drop (ungraceful)</button>
+    <button class="btn secondary" data-act="conn">Reconnect</button>
+    <button class="btn secondary" data-act="reset">Reset</button>
+  </div>
+  <div class="cols-2">
+    <div><b class="small">Event log</b><div class="output mono small" id="b-log" style="height:220px;overflow-y:auto"></div></div>
+    <div><b class="small">Broker state</b><div class="output small" id="b-state" style="height:220px;overflow-y:auto"></div></div>
+  </div>
+</div>
+
+<h3 class="toc-item">Packet format</h3>
+<p>Fixed header byte 1: <b>bits 7–4 = packet type</b> (a 4-bit unsigned value), bits 3–0 = flags (for PUBLISH: DUP, QoS (2 bits), RETAIN). Byte 2 onward: <b>remaining length</b> <span class="badge-extra">Extra: a variable-length integer, 7 bits per byte</span>. CONNECT carries the client ID, the keep-alive and optional will, username and password.</p>
+<div class="lab" id="lab-hdr">
+  <div class="lab-title">MQTT fixed-header encoder</div>
+  <div class="controls">
+    <label>Packet type<select id="h-type"></select></label>
+    <label class="inline"><input type="checkbox" id="h-dup"> DUP</label>
+    <label>QoS<select id="h-qos"><option>0</option><option selected>1</option><option>2</option></select></label>
+    <label class="inline"><input type="checkbox" id="h-ret"> RETAIN</label>
+    <label>Remaining length (bytes)<input type="number" id="h-len" value="321"></label>
+  </div>
+  <div class="output" id="h-out"></div>
+</div>
+<p><b>MQTT over WebSocket</b>: MQTT packets carried inside WebSocket frames. This uses the HTTP port (firewall friendly) and gives a full-duplex channel over a single TCP connection. It is how browser clients (the HiveMQ demo) talk to brokers.</p>
+
+<h2>CoAP</h2>
+<ul>
+<li><b>Constrained Application Protocol</b>, RFC 7252 (IETF CoRE working group). Goal: an <b>HTTP-like RESTful</b> web protocol for <b>constrained networks of constrained nodes</b>.</li>
+<li><b>REST</b> is an architectural <i>style</i>, not a protocol. <b>Nouns</b> = a resource hierarchy in the URI (things, not function names). <b>Verbs</b> = methods: POST creates, GET retrieves, PUT updates or changes state, DELETE removes. <b>Content types</b>: XML, HTML, JSON (and CBOR in CoAP).</li>
+</ul>
+<div class="cols-2">
+<div class="card"><h3>Similar to HTTP</h3><ul>
+<li>Request–response. A device can be <b>both client and server</b>.</li>
+<li>RESTful: method codes GET/PUT/POST/DELETE. URI <code>coap://example.iot:5683/sutd/building1/tt24</code></li>
+<li>Representations: JSON, XML, CBOR</li>
+<li>Simple proxy and caching, so it is easy to bridge to HTTP with a <b>cross-proxy</b></li></ul></div>
+<div class="card"><h3>Different from HTTP</h3><ul>
+<li>Runs over <b>UDP</b>, so it adds its own optional reliability</li>
+<li><b>4 message types</b>: Confirmable (CON, needs an ACK), Non-confirmable (NON), Acknowledgement (ACK), Reset (RST)</li>
+<li><b>Binary 4-byte fixed header</b> instead of text headers, so parsing is cheap</li>
+<li><b>OBSERVE</b>: “subscribe” to a resource and get updates pushed</li>
+<li><b>Multicast</b>: one request to a group of devices</li></ul></div>
+</div>
+
+<h3 class="toc-item">Message format</h3>
+<pre><code> 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|Ver| T |  TKL  |      Code     |          Message ID           |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|   Token (if any, TKL bytes) ...
+|   Options (if any) ...
+|1 1 1 1 1 1 1 1|    Payload (if any) ...</code></pre>
+<ul>
+<li><b>Ver</b> = 1 · <b>T</b> = type (0 CON, 1 NON, 2 ACK, 3 RST) · <b>TKL</b> = token length (0–8 bytes)</li>
+<li><b>Code</b>: 8 bits written <b>c.dd</b> = 3-bit class (MSBs) + 5-bit detail. 0.xx = request (0.01 GET, 0.02 POST, 0.03 PUT, 0.04 DELETE). 2.xx success, 4.xx client error, 5.xx server error.</li>
+<li><b>Message ID</b> (16-bit): detects <b>duplicates</b> and <b>matches ACK/RST to CON/NON</b>. A <b>message-layer</b> identifier.</li>
+<li><b>Token</b> (0–8 bytes): <b>correlates requests with responses</b>, a <b>request/response-layer</b> identifier. It matters when the response comes in a separate message with a different Message ID.</li>
+</ul>
+<div class="cols-2">
+<div class="card"><h3>Piggybacked response</h3>Client sends CON GET (MID 0x7d34, token 0x20). The server replies at once with <b>ACK carrying the response</b> (2.05 Content) in the same message, with the same MID.</div>
+<div class="card"><h3>Separate response</h3>When the reply needs time, the server first sends an <b>empty ACK</b> (same MID). Later it sends the response as a <b>new CON</b> with a <b>new MID but the same token</b>, and the client ACKs that. <i>This is why both Message ID and Token exist.</i></div>
+</div>
+<p><b>NON request/response</b>: request and response are both non-confirmable, with no ACKs. Used for frequent readings where losing one doesn't matter.</p>
+
+<div class="lab" id="lab-coap">
+  <div class="lab-title">CoAP header encoder / decoder</div>
+  <div class="controls">
+    <label>Type<select id="co-type"><option value="0">CON (0)</option><option value="1">NON (1)</option><option value="2">ACK (2)</option><option value="3">RST (3)</option></select></label>
+    <label>Code<select id="co-code"></select></label>
+    <label>Message ID (hex)<input type="text" id="co-mid" value="7D34" style="width:80px"></label>
+    <label>Token (hex, ≤8 B)<input type="text" id="co-tok" value="20" style="width:120px"></label>
+  </div>
+  <div class="output" id="co-out"></div>
+  <div class="controls" style="margin-top:10px">
+    <label>Decode header hex<input type="text" id="co-hex" value="62 45 7D 34 20" style="width:240px"></label>
+  </div>
+  <div class="output" id="co-dec"></div>
+</div>
+
+<h2>HTTP vs MQTT vs CoAP</h2>
+<div class="table-wrap"><table>
+<tr><th></th><th>HTTP</th><th>MQTT</th><th>CoAP</th></tr>
+<tr><td>Transport</td><td>TCP</td><td>TCP</td><td>UDP</td></tr>
+<tr><td>Model</td><td>Request–response</td><td>Publish–subscribe via broker</td><td>Request–response (+ Observe)</td></tr>
+<tr><td>Header</td><td>Text, large</td><td>Binary, 2-byte min fixed header</td><td>Binary, 4-byte fixed header</td></tr>
+<tr><td>Reliability</td><td>TCP</td><td>TCP + QoS 0/1/2</td><td>CON/ACK retransmission (optional)</td></tr>
+<tr><td>Push to client</td><td>No (needs polling/WebSocket)</td><td>Yes (broker pushes)</td><td>Yes (Observe)</td></tr>
+<tr><td>Multicast</td><td>No</td><td>No (broker fan-out instead)</td><td>Yes</td></tr>
+<tr><td>Security</td><td>TLS</td><td>TLS</td><td>DTLS <span class="badge-extra">Extra</span></td></tr>
+<tr><td>Best for</td><td>Web APIs, firewall traversal</td><td>Telemetry fan-out, many subscribers, unreliable links</td><td>Very constrained devices, RESTful device APIs</td></tr>
+</table></div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Persistent sessions</b> (<code>cleanSession=false</code>, or <code>cleanStart</code> + session expiry in v5): the broker queues QoS 1/2 messages for offline subscribers. Together with retained messages, this is MQTT's “time decoupling”.</li>
+<li><b>MQTT 5</b> adds reason codes on every ACK, <b>shared subscriptions</b> (<code>$share/group/topic</code>) for load-balancing consumers, message expiry, topic aliases, user properties, and request/response (response topic + correlation data).</li>
+<li><b>Keep-alive</b>: the broker treats the client as dead after 1.5 × the keep-alive interval with no packets, and then publishes the LWT.</li>
+<li>CoAP's default retransmission: ACK_TIMEOUT 2 s × random factor 1–1.5, <b>exponential back-off</b>, MAX_RETRANSMIT = 4. Default port 5683 (5684 for coaps/DTLS).</li>
+<li>AWS IoT Core topic design tips: put the device ID in the topic, keep topics lowercase, and avoid <code>$</code> (reserved for system topics such as <code>$aws/things/…/shadow</code>).</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/protocols.js"></script>
+</body>
+</html>

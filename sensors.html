@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensors &amp; IMU · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="sensors">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Sensors &amp; IMU sensor fusion</h1>
+<p class="lead">L4 Sensors · HW1 Q4</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="sensors"></div>
+
+<h2>What is a sensor?</h2>
+<p>A sensor is a <b>transducer</b>: a device where a change in one physical input domain produces a corresponding change in another output domain (physical world → signal → interface electronics).</p>
+<div class="cols-2">
+<div class="card"><h3>Ideal sensor</h3><ul>
+<li>Has a <b>linear transfer function</b> to the measured quantity</li>
+<li>Is <b>insensitive to any other property</b></li>
+<li><b>Does not influence</b> the measured property</li></ul></div>
+<div class="card"><h3>Real sensor non-idealities</h3><ul>
+<li><b>Saturation</b>: output stops increasing beyond the full-scale range</li>
+<li><b>Non-linearity</b></li>
+<li><b>Drift</b>: the transfer curve shifts over time (day 1 vs 1 year later)</li>
+<li><b>Hysteresis</b>: output depends on whether the input is rising or falling</li>
+<li><b>Cross-sensitivity</b>: affected by other factors, e.g. a pressure sensor's curve shifts with temperature</li></ul></div>
+</div>
+
+<h3 class="toc-item">Noise</h3>
+<p>Noise is an unknown and unwanted deviation of a signal.</p>
+<ul>
+<li><b>Additive</b>: <i>white noise</i> has equal intensity at all frequencies. <b>AWGN</b> is additive white Gaussian noise.</li>
+<li><b>Multiplicative</b>: e.g. speckle noise in radar imaging.</li>
+<li><b>Quantisation</b> noise, from rounding to discrete ADC levels.</li>
+</ul>
+
+<h3 class="toc-item">Key metrics</h3>
+<div class="table-wrap"><table>
+<tr><th>Metric</th><th>Meaning</th></tr>
+<tr><td>Full-scale range</td><td>Range of inputs the sensor can measure before it saturates</td></tr>
+<tr><td>Sensitivity</td><td>Slope of output vs input (Δoutput / Δinput)</td></tr>
+<tr><td><b>Precision</b></td><td>How close repeated outputs are to <i>each other</i> (spread, related to resolution)</td></tr>
+<tr><td><b>Accuracy</b></td><td>How close the <i>average</i> of the outputs is to the <i>true value</i> (bias)</td></tr>
+</table></div>
+<div class="callout tip"><span class="label">Dartboard picture</span>
+Tight cluster off-centre = precise but not accurate (bias). Wide spread centred on the bullseye = accurate but not precise (noise). You want both.</div>
+<p><b>Calibration</b> means testing the sensor and comparing its output with a calibration standard of known accuracy, which then guides adjustment. It can happen in metrology labs, in the factory, or on-site (personalisation).</p>
+
+<h2>IMU: accelerometer, gyroscope, magnetometer</h2>
+<div class="table-wrap"><table>
+<tr><th>Sensor</th><th>Measures</th><th>Unit</th><th>Principle (MEMS)</th><th>Main weakness</th></tr>
+<tr><td>Accelerometer</td><td>Linear acceleration (gravity + external forces). At rest it reads the gravity vector pointing <b>up</b>, magnitude 9.81 m/s² = 1 g</td><td>m/s²</td><td>A proof mass on springs. The displacement changes the capacitance between plates (dielectric), so <i>what matters is displacement</i>.</td><td><b>Noise</b> (and it cannot separate gravity from motion)</td></tr>
+<tr><td>Gyroscope</td><td>Angular velocity</td><td>°/s</td><td><b>Coriolis effect</b>: a vibrating mass moving with velocity v in a frame rotating at Ω feels F ∝ Ω × v (right-hand rule). The force is measured like an accelerometer's to estimate Ω.</td><td><b>Drift</b> after integration (bias)</td></tr>
+<tr><td>Magnetometer</td><td>Magnetic field strength on 3 orthogonal axes</td><td>µT</td><td><b>Hall effect</b></td><td>Distorted by nearby metal and electronics. The true direction depends on latitude and longitude.</td></tr>
+</table></div>
+<p>Acc + gyro (3 axes each) = <b>6-DoF IMU</b>. Adding a magnetometer gives a <b>9-DoF IMU</b>. Pose in VR uses <b>6 DoF</b>: position (x, y, z) + orientation as Euler angles (yaw, pitch, roll).</p>
+<ul>
+<li><b>Yaw</b>: shaking the head “no” (rotation about the vertical axis)</li>
+<li><b>Pitch</b>: nodding “yes”</li>
+<li><b>Roll</b>: head bobble, tilting ear to shoulder</li>
+</ul>
+
+<h2>Gyro integration and drift</h2>
+<p>To go from angular velocity to angle, <b>integrate</b>, knowing the initial angle. Using a first-order Taylor step:</p>
+<div class="formula">θ[k] = θ[k−1] + ω̃[k]·Δt,    ω̃[k] = ω[k] + b + n[k]
+<span class="note">b = constant bias, n = zero-mean noise. Integrating gives θ̃(t) = θ(t) + b·t + Σn·Δt</span></div>
+<ul>
+<li><b>No noise, no bias</b>: the estimate tracks the true angle exactly.</li>
+<li><b>Noise, no bias</b>: a random walk around the truth. The error grows like √t and stays roughly unbiased.</li>
+<li><b>Bias, no noise</b>: <b>linear drift</b>. The slope becomes ω + b, so the error grows like b·t without bound.</li>
+</ul>
+<div class="callout exam"><span class="label">Exam pattern (HW1 Q4)</span>
+One rotation in 10 s → ω = 360°/10 s = <b>36 °/s</b>. With a +10 °/s bias, the integrated slope is <b>46 °/s</b>, so after 10 s the estimate is 460° instead of 360°. Noise makes the line wiggle but leaves the <i>expected</i> slope unchanged. Label the axes: time (s), angle (°).</div>
+
+<div class="lab" id="lab-gyro">
+  <div class="lab-title">Gyroscope integration simulator</div>
+  <div class="controls">
+    <label>True rate ω (°/s)<input type="number" id="g-w" value="36"></label>
+    <label>Bias b (°/s)<input type="number" id="g-b" value="10"></label>
+    <label>Noise σ (°/s)<input type="number" id="g-s" value="5"></label>
+    <label>Δt (s)<input type="number" id="g-dt" value="0.1" step="0.01"></label>
+    <label>Duration (s)<input type="number" id="g-T" value="10"></label>
+    <button class="btn secondary" id="g-new">New noise sample</button>
+  </div>
+  <div id="g-plot"></div>
+  <div class="output" id="g-out"></div>
+</div>
+
+<h2>Mitigating sensor errors</h2>
+<ol>
+<li><b>Calibration</b>: at start-up or at intervals, e.g. measure the gyro bias while stationary and subtract it.</li>
+<li><b>Average repeated measurements</b>: based on the law of large numbers, effective for Gaussian noise. It is a <b>low-pass filter</b>, and the std of the mean of N samples is σ/√N.</li>
+<li><b>Sensor fusion</b>: use sensors whose errors are complementary.</li>
+</ol>
+<div class="lab" id="lab-avg">
+  <div class="lab-title">Averaging: how many samples?</div>
+  <div class="controls">
+    <label>Single-sample σ<input type="number" id="a-s" value="0.5" step="0.1"></label>
+    <label>Samples N<input type="number" id="a-n" value="16"></label>
+    <label>Target σ<input type="number" id="a-t" value="0.1" step="0.01"></label>
+  </div>
+  <div class="output" id="a-out"></div>
+</div>
+
+<h3 class="toc-item">Orientation tracking in Flatland (complementary filter)</h3>
+<p>Problem: track the angle θ in 2D with <b>1 gyro + a 2-axis accelerometer</b>.</p>
+<div class="cols-2">
+<div class="card"><h3>Gyro only</h3><code>θ<sub>g</sub>[k] = θ<sub>g</sub>[k−1] + ω̃·Δt</code><br>Smooth and responsive, but it <b>drifts</b> (integrated bias).</div>
+<div class="card"><h3>Accelerometer only</h3><code>θ<sub>a</sub> = atan2(a<sub>x</sub>, a<sub>y</sub>)</code><br>Gravity gives an absolute reference, so there is <b>no drift</b>, provided no external force other than gravity acts. But it is <b>noisy</b>.</div>
+</div>
+<div class="formula">θ[k] = α·(θ[k−1] + ω̃[k]·Δt) + (1 − α)·θ<sub>acc</sub>[k]      0 &lt; α &lt; 1 (e.g. 0.98)
+<span class="note">A linear interpolation: high-pass the gyro (removes drift), low-pass the accelerometer (removes noise). Result: no drift, little noise.</span></div>
+
+<div class="lab" id="lab-cf">
+  <div class="lab-title">Complementary filter playground</div>
+  <div class="controls">
+    <label>α <input type="range" id="cf-a" min="0" max="1" step="0.01" value="0.98"></label>
+    <label>Gyro bias (°/s)<input type="number" id="cf-b" value="3"></label>
+    <label>Gyro noise σ (°/s)<input type="number" id="cf-gs" value="2"></label>
+    <label>Acc-angle noise σ (°)<input type="number" id="cf-as" value="8"></label>
+    <label>Δt (s)<input type="number" id="cf-dt" value="0.02" step="0.01"></label>
+  </div>
+  <div id="cf-plot"></div>
+  <div class="output" id="cf-out"></div>
+</div>
+
+<h2>Summary</h2>
+<ul>
+<li>A sensor is a transducer from physical parameters to signals.</li>
+<li>Real-world effects: non-linearity, drift, hysteresis, noise (and saturation, cross-sensitivity).</li>
+<li>Metrics: full-scale range, sensitivity, precision, accuracy.</li>
+<li>IMU: accelerometer (noisy, absolute), gyroscope (smooth, drifts), magnetometer (heading, distorted). Fuse them.</li>
+</ul>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Quantisation noise</b> of an ideal ADC with step Δ = FSR/2<sup>N</sup> has variance Δ²/12, which gives SQNR ≈ 6.02·N + 1.76 dB for a full-scale sine.</li>
+<li><b>Allan variance</b> is the standard tool for characterising gyro noise. It separates angle random walk (white noise) from bias instability.</li>
+<li>The <b>Kalman filter</b> generalises the complementary filter: it picks the blend weight α automatically from the noise variances and can estimate the gyro bias online. See the <a href="extras.html#kalman">1-D Kalman demo</a>.</li>
+<li>Integrating an accelerometer <i>twice</i> to get position makes errors grow like t² (bias) or t<sup>1.5</sup> (noise). That is why pure inertial dead reckoning drifts within seconds without corrections (see Localisation II).</li>
+<li>Yaw cannot be corrected by the accelerometer, because gravity carries no heading information. The magnetometer fills that gap in a 9-DoF AHRS (e.g. the Madgwick and Mahony filters).</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/sensors.js"></script>
+</body>
+</html>

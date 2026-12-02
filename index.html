@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud IoT Revision</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+.hero { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
+.countdown { text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; }
+.countdown .n { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+.topic-card .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.topic-card .done { color: var(--good); font-weight: 600; font-size: .8rem; }
+.plan td:first-child { white-space: nowrap; }
+.plan tr.today { background: var(--accent-soft); }
+@media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="home">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<div class="hero">
+  <div>
+    <h1>50.046 Cloud Computing &amp; IoT</h1>
+    <p class="lead">SUTD Term 7, 2026 · interactive revision site: topic notes with labs, a randomised question bank, spaced-repetition flashcards, a printable formula sheet, and hands-on Docker/Kubernetes labs in <code>labs/</code>.</p>
+  </div>
+  <div class="countdown" id="countdown"></div>
+</div>
+
+<h2>Progress</h2>
+<div class="stat-grid" id="home-stats"></div>
+<div class="progress-bar" style="margin-top:12px"><div id="home-bar"></div></div>
+
+<h2>Topics</h2>
+<div class="cards" id="topic-cards"></div>
+
+<h2>Practise</h2>
+<div class="cards">
+  <a class="card" href="quiz.html"><h3>Question bank</h3><div class="sub">68 question generators: numeric with fresh numbers each time, MCQ, bits/hex, and open questions with worked solutions. Weakest-first ordering.</div></a>
+  <a class="card" href="flashcards.html"><h3>Flashcards</h3><div class="sub">~170 cards in Leitner boxes. Keyboard driven (Space, 1–4).</div></a>
+  <a class="card" href="cheatsheet.html"><h3>Formula sheet</h3><div class="sub">Every formula and slide number on one printable page (3 columns on A4).</div></a>
+  <a class="card" href="quiz.html?topic=embedded,sensors"><h3>HW1 warm-up</h3><div class="sub">UART frames, I²C timing, CAN arbitration, gyro bias, the questions behind Homework 1.</div></a>
+</div>
+
+<h2>Suggested plan to the exam</h2>
+<p class="small muted">A two-week loop: learn a topic with its labs, drill its questions, and do flashcards every day. Adjust freely. The highlighted row is today.</p>
+<div class="table-wrap"><table class="plan" id="plan"></table></div>
+
+<h2>How to use this site</h2>
+<ul>
+<li>Each topic page has notes from the slides, <b>interactive labs</b> (change the numbers and watch the output) and links to practise that topic.</li>
+<li>Purple <span class="badge-extra">Extra</span> boxes are background <b>beyond the provided lecture files</b>, useful context that may not be examined.</li>
+<li>Progress, flashcard boxes and quiz stats live in your browser's localStorage. Clearing site data resets them.</li>
+<li>Hands-on labs (need Docker): <code>labs/mqtt-coap</code> (Mosquitto + simulated ESP32 + CoAP), <code>labs/docker-basics</code> (layers, cache, cgroups), <code>labs/kubernetes</code> (k3d/kind manifests for every Dell module). See each folder's README.</li>
+</ul>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script>
+(function () {
+  const { $, h, store, PAGES, TOPIC_IDS } = CIOT;
+  const EXAM = new Date('2026-12-14T00:00:00+08:00');
+  const now = new Date();
+  const days = Math.round((EXAM - new Date(now.toDateString())) / 86400000);
+  $('#countdown').innerHTML = days > 0
+    ? `<div class="n">${days}</div><div class="small muted">day${days === 1 ? '' : 's'} to the final exam</div><div class="small">Mon 14 Dec 2026 · in class · 15%</div>`
+    : `<div class="n">✓</div><div class="small muted">Final exam was on 14 Dec 2026</div>`;
+
+  const prog = store.get('progress', {});
+  const qstats = store.get('qstats', {});
+  const cards = store.get('cards', {});
+  const done = TOPIC_IDS.filter(id => prog[id]).length;
+  const qn = Object.values(qstats).reduce((a, s) => a + s.n, 0), qok = Object.values(qstats).reduce((a, s) => a + s.ok, 0);
+  const mastered = Object.values(cards).filter(c => c.box >= 4).length;
+  $('#home-stats').innerHTML = `<div class="stat"><div class="n">${done}/${TOPIC_IDS.length}</div><div class="l">topics marked revised</div></div>
+    <div class="stat"><div class="n">${qn}</div><div class="l">questions answered</div></div>
+    <div class="stat"><div class="n">${qn ? Math.round(100 * qok / qn) + '%' : '—'}</div><div class="l">question accuracy</div></div>
+    <div class="stat"><div class="n">${Object.keys(cards).length}</div><div class="l">flashcards seen</div></div>
+    <div class="stat"><div class="n">${mastered}</div><div class="l">cards in box 4–5</div></div>`;
+  $('#home-bar').style.width = (100 * done / TOPIC_IDS.length) + '%';
+
+  const blurb = {
+    embedded: 'MCU vs MPU, ESP32, UART/I²C/SPI/CAN/PWM timing labs',
+    sensors: 'Sensor errors, gyro drift, averaging, complementary filter',
+    framework: 'AWS IoT Lens layers, pillars, API gateway, serverless',
+    protocols: 'MQTT QoS simulator, wildcards, retain/LWT, CoAP encoder',
+    containers: 'Layers, copy-on-write, build cache, cgroups, namespaces',
+    kubernetes: 'Architecture, rolling/canary, services, PV/PVC, quotas',
+    localisation: 'Fingerprints, RSSI, TDoA, AoA, least squares, particle filter',
+    uwb: 'First-path correlation, bandwidth, SS/DS-TWR clock errors',
+    radar: 'ToF, Doppler, FMCW range–velocity map, resolution, ISAC',
+    networking: 'Spectrum, BLE PHY/hopping/ATT/L2CAP, battery, mesh ETX/ETT',
+    extras: 'Serverless, TinyML, LPWAN, MQTT 5, security, Kalman',
+  };
+  const box = $('#topic-cards');
+  PAGES.filter(p => p.lectures).forEach(p => {
+    box.append(h('a', { class: 'card topic-card', href: p.file },
+      h('h3', null, p.title, p.id === 'extras' ? h('span', { class: 'badge-extra', style: 'margin-left:6px' }, 'Extra') : null),
+      h('div', { class: 'sub' }, blurb[p.id] || ''),
+      h('div', { class: 'row' }, h('span', { class: 'chip' }, p.lectures), prog[p.id] ? h('span', { class: 'done' }, '✓ revised') : h('span', { class: 'small muted' }, 'not yet'))));
+  });
+
+  // study plan: from today (or 1 Dec) to the exam
+  const plan = [
+    ['Embedded I/O (L2–L3)', 'Redo HW1 in the labs: UART frame, I²C 0.99 ms, daisy chain, CAN.'],
+    ['Sensors + Framework (L4–L5)', 'Gyro drift, complementary filter. Sort the IoT Lens layers and pillars.'],
+    ['MQTT & CoAP (L6)', 'QoS simulator with faults, wildcard matcher, CoAP header decoding. Optional: labs/mqtt-coap.'],
+    ['Docker (L7–L10)', 'Build cache, OOM predictor, CPU shares. Optional: labs/docker-basics.'],
+    ['Kubernetes (Dell)', 'Rolling-update maths, quotas, troubleshooting. Optional: labs/kubernetes on k3d.'],
+    ['Localisation (L11–L12)', 'RSSI, TDoA, AoA, the LS/WLS playground, particle filter.'],
+    ['UWB (L13)', 'Cross-correlation, SS vs DS-TWR with clock drift.'],
+    ['Radar & ISAC (L14–L15)', 'Range/Doppler/FMCW numbers, resolution, ISAC trade-off.'],
+    ['BLE (L16–L17a)', 'Channel/frequency maths, hopping, ATT/L2CAP byte decoding, battery life.'],
+    ['Mesh routing (L17b)', 'ETX/ETT, Dijkstra, flooding TTL. Recompute the slide examples by hand.'],
+    ['Mixed practice', 'Question bank on all topics, weakest first. Print the formula sheet.'],
+    ['Mock exam', '60–90 min of mixed questions without notes, then review the weak spots.'],
+    ['Final review', 'Flashcards (all due), the formula sheet, rest.'],
+  ];
+  const start = new Date(Math.max(new Date(now.toDateString()), new Date('2026-12-01T00:00:00+08:00')));
+  const nDays = Math.max(1, Math.round((new Date(EXAM.toDateString()) - start) / 86400000));
+  const rows = [];
+  for (let i = 0; i < nDays; i++) {
+    const d = new Date(start.getTime() + i * 86400000);
+    const p = i === nDays - 1 ? plan[plan.length - 1] : plan[Math.min(plan.length - 2, Math.floor(i * (plan.length - 1) / Math.max(1, nDays - 1)))];
+    const isToday = d.toDateString() === now.toDateString();
+    rows.push(`<tr class="${isToday ? 'today' : ''}"><td>${d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' })}</td><td><b>${p[0]}</b></td><td>${p[1]} + 10 min flashcards.</td></tr>`);
+  }
+  rows.push(`<tr><td>Mon 14 Dec</td><td><b>Final exam</b></td><td>In class, 15%. Good luck!</td></tr>`);
+  $('#plan').innerHTML = `<tr><th>Day</th><th>Focus</th><th>Do</th></tr>${rows.join('')}`;
+})();
+</script>
+</body>
+</html>

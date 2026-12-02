@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Framework · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="framework">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>IoT framework &amp; API gateways</h1>
+<p class="lead">L5 IoT Framework: the AWS IoT Lens (Well-Architected), design principles, serverless, API gateway</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="framework"></div>
+
+<h2>Example IoT architecture</h2>
+<p>The lecture's reference flow: <b>device telemetry</b> → <b>ingestion</b> → storage and processing → <b>backend device management</b>, built on a <b>serverless</b> back end.</p>
+<div class="lab" style="overflow-x:auto">
+<svg viewBox="0 0 820 210" width="820" height="210" role="img" aria-label="IoT data flow">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <g font-size="12" style="color:var(--muted)">
+    <rect x="10" y="70" width="110" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="65" y="96" text-anchor="middle" font-weight="700">Devices</text><text x="65" y="114" text-anchor="middle">ESP32 · sensors</text>
+    <rect x="160" y="70" width="120" height="60" rx="8" fill="var(--surface-2)" stroke="var(--border)"/><text x="220" y="96" text-anchor="middle" font-weight="700">Communication</text><text x="220" y="114" text-anchor="middle">MQTT → IoT Core</text>
+    <rect x="320" y="70" width="120" height="60" rx="8" fill="var(--surface-2)" stroke="var(--border)"/><text x="380" y="96" text-anchor="middle" font-weight="700">Ingestion</text><text x="380" y="114" text-anchor="middle">rules engine, queue</text>
+    <rect x="480" y="10" width="140" height="44" rx="8" fill="var(--bad-soft)" stroke="var(--bad)"/><text x="550" y="30" text-anchor="middle" font-weight="700">Hot path</text><text x="550" y="46" text-anchor="middle">real-time alerts</text>
+    <rect x="480" y="78" width="140" height="44" rx="8" fill="var(--warn-soft)" stroke="var(--warn)"/><text x="550" y="98" text-anchor="middle" font-weight="700">Warm path</text><text x="550" y="114" text-anchor="middle">recent queries, dashboards</text>
+    <rect x="480" y="146" width="140" height="44" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="550" y="166" text-anchor="middle" font-weight="700">Cold path</text><text x="550" y="182" text-anchor="middle">object store, batch ML</text>
+    <rect x="660" y="70" width="150" height="60" rx="8" fill="var(--good-soft)" stroke="var(--good)"/><text x="735" y="96" text-anchor="middle" font-weight="700">Applications</text><text x="735" y="114" text-anchor="middle">apps, device mgmt, OTA</text>
+    <g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+      <path d="M120,100H156"/><path d="M280,100H316"/><path d="M440,95L476,35"/><path d="M440,100H476"/><path d="M440,105L476,166"/>
+      <path d="M620,32L656,90"/><path d="M620,100H656"/><path d="M620,168L656,112"/>
+    </g>
+  </g>
+</svg>
+<p class="small muted">Hot, warm and cold telemetry paths follow the L5 slide. The specific examples on each path are illustrative.</p>
+</div>
+
+<h3 class="toc-item">Serverless compute</h3>
+<div class="table-wrap"><table>
+<tr><th>Lambda calculus (maths)</th><th>Functional programming (code)</th><th>AWS Lambda (cloud service)</th></tr>
+<tr><td>A model of higher-order logic: compute by defining and applying functions. <code>(λx. x+1) 4 = 5</code></td><td>Build programs by composing pure functions with immutable data. <code>(lambda x: x+1)(4)</code></td><td>Runs your handler when an <b>event</b> invokes it. AWS manages the servers and scaling. Event <code>{"x": 4}</code> → <code>add1(event["x"])</code> → 5</td></tr>
+</table></div>
+<p>Serverless = you provide functions, the provider runs them on demand and scales them. You pay per invocation, with no idle servers to manage. See also <a href="extras.html#serverless">Extras: serverless deep dive</a> (Week 13 topic).</p>
+
+<h2>AWS IoT Lens: seven layers</h2>
+<div class="table-wrap"><table>
+<tr><th>#</th><th>Layer</th><th>What it covers</th><th>AWS examples</th></tr>
+<tr><td>1</td><td><b>Design &amp; Manufacturing</b></td><td>Product concept, requirements, prototyping, layout, component sourcing, manufacturing. “What is the device <i>for</i>?”</td><td>—</td></tr>
+<tr><td>2</td><td><b>Edge</b></td><td>Physical device hardware (Arduino, ESP32), the embedded OS and the firmware</td><td>AWS IoT SDK, FreeRTOS</td></tr>
+<tr><td>3</td><td><b>Provisioning</b></td><td>PKI to create <b>unique device identities</b> (public/private keys), the workflow that sends config to the device, ongoing maintenance and <b>decommissioning</b></td><td>AWS IoT registry, Certificate Authority</td></tr>
+<tr><td>4</td><td><b>Communication</b></td><td>Connectivity, message routing among devices and between devices and the cloud (e.g. MQTT)</td><td>AWS IoT Core, Device Shadow, API Gateway</td></tr>
+<tr><td>5</td><td><b>Ingestion</b></td><td>Collect device data. <b>Decouple communication from the downstream data flow</b> (telemetry ingestion)</td><td>IoT rules engine, Greengrass, Kinesis, SQS</td></tr>
+<tr><td>6</td><td><b>Analytics</b></td><td>Storage services plus analytics and machine learning</td><td>Amazon S3, SageMaker</td></tr>
+<tr><td>7</td><td><b>Application</b></td><td><b>Management apps</b> (operate, inspect, secure, manage, <b>OTA updates</b>) and <b>user apps</b></td><td>AWS IoT Device Management</td></tr>
+</table></div>
+<p class="small muted">Microsoft has a similar Azure IoT reference architecture, which the slides also show.</p>
+
+<div class="lab" id="lab-layers">
+  <div class="lab-title">Sort it: which layer?</div>
+  <div id="layers-game"></div>
+</div>
+
+<h2>Design principles</h2>
+<h3 class="toc-item">General IoT design principles</h3>
+<ul>
+<li><b>Decouple ingestion from processing</b> (queues and streams between them), mainly the ingestion layer</li>
+<li><b>Design for offline behaviour</b>: devices buffer and sync later (edge, communication)</li>
+<li><b>Design lean data at the edge and enrich it in the cloud</b>: send small payloads and add context server-side (edge, ingestion, analytics)</li>
+<li><b>Handle personalisation</b>, e.g. Wi-Fi SSID and password (provisioning)</li>
+<li><b>Ensure devices regularly send status checks</b>: heartbeats (communication, application management)</li>
+</ul>
+
+<h3 class="toc-item">Pillar-specific principles</h3>
+<div class="table-wrap"><table>
+<tr><th>Pillar</th><th>Focus areas</th><th>IoT principles from the slides</th></tr>
+<tr><td><b>Operational excellence</b></td><td>Preparation, operation, evolution</td><td>Plan for device provisioning · implement device bootstrapping · document device communication patterns · implement <b>OTA updates</b> · functional testing on physical assets</td></tr>
+<tr><td><b>Security</b></td><td>IAM, detective controls, infrastructure, data, incident response</td><td>Manage the device security lifecycle holistically · <b>least-privilege</b> permissions · secure device credentials at rest · device identity lifecycle management · a holistic view of data security</td></tr>
+<tr><td><b>Reliability</b></td><td>Foundations, change management, failure management</td><td><b>Simulate device behaviour at production scale</b> · <b>buffer</b> message delivery from the rules engine with streams or queues · design for failure and resiliency</td></tr>
+<tr><td><b>Performance efficiency</b></td><td>Selection, review, monitoring, trade-offs</td><td>Use <b>managed services</b> · process data in <b>batches</b> · use <b>event-driven</b> architecture</td></tr>
+<tr><td><b>Cost optimisation</b></td><td>Cost-effective resources, matching supply and demand, optimising over time</td><td>Manage manufacturing-cost trade-offs</td></tr>
+</table></div>
+<p class="small muted">The general AWS Well-Architected Framework now has a sixth pillar, <b>Sustainability</b> <span class="badge-extra">Extra</span>.</p>
+
+<div class="lab" id="lab-pillars">
+  <div class="lab-title">Sort it: which pillar?</div>
+  <div id="pillars-game"></div>
+</div>
+
+<h2>API gateways</h2>
+<p>A <b>gateway</b> is a network node that connects two different networks and acts as a translator between them. It matters for security because it <b>manages access</b> between networks, <b>transforms data</b> into different formats and <b>directs traffic</b> to the right services.</p>
+<ul>
+<li><b>API gateway</b> sits in front of <i>services</i>. An <b>application gateway</b> sits in front of <i>resources and data</i>.</li>
+</ul>
+<div class="cards">
+<div class="card"><h3>Routing</h3>Routes incoming requests to back-end services. <b>Hides the services</b> from clients and gives <b>one endpoint (URL)</b> for many services, which improves availability.</div>
+<div class="card"><h3>Aggregation</h3>Takes <b>one client request</b> and makes <b>multiple requests</b> to the underlying services (e.g. distributed databases), then combines the replies.</div>
+<div class="card"><h3>Offloading</h3>Moves cross-cutting functions out of each service into the gateway: <b>authentication/authorisation, rate limiting, retries, circuit breaking, caching, compression, SSL offloading, logging and monitoring</b>.</div>
+</div>
+<div class="lab" id="lab-gw">
+  <div class="lab-title">Sort it: routing, aggregation or offloading?</div>
+  <div id="gw-game"></div>
+</div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Device Shadow</b> (AWS) / <b>Device Twin</b> (Azure) is a JSON document in the cloud that holds a device's <i>reported</i> and <i>desired</i> state. Apps write the desired state even while the device is offline, and the device reconciles the <i>delta</i> when it reconnects. This is “design for offline behaviour” in practice.</li>
+<li><b>Fleet provisioning</b>: devices ship with a shared <i>claim certificate</i>. On first boot they exchange it for a unique X.509 certificate (just-in-time provisioning).</li>
+<li><b>Circuit breaker</b> pattern: after N failures the gateway stops calling an unhealthy service for a cool-down period (open → half-open → closed), so failures don't cascade.</li>
+<li><b>Rate limiting</b> is often a <i>token bucket</i>: tokens refill at rate r up to burst size b, and each request uses one token.</li>
+<li>Hot, warm and cold paths map to the <b>Lambda architecture</b> (a speed layer plus a batch layer). The <b>Kappa architecture</b> uses a single streaming path instead.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script>
+(function () {
+  const { $, matchGame } = CIOT;
+  matchGame($('#layers-game'), {
+    buckets: [
+      { id: 'design', label: '1 · Design & Manufacturing' }, { id: 'edge', label: '2 · Edge' },
+      { id: 'prov', label: '3 · Provisioning' }, { id: 'comm', label: '4 · Communication' },
+      { id: 'ing', label: '5 · Ingestion' }, { id: 'ana', label: '6 · Analytics' }, { id: 'app', label: '7 · Application' },
+    ],
+    items: [
+      { text: 'Component sourcing', bucket: 'design' }, { text: 'Prototyping the PCB', bucket: 'design' },
+      { text: 'FreeRTOS firmware', bucket: 'edge' }, { text: 'AWS IoT SDK on ESP32', bucket: 'edge' },
+      { text: 'Certificate Authority / PKI', bucket: 'prov' }, { text: 'AWS IoT registry', bucket: 'prov' }, { text: 'Decommissioning a device', bucket: 'prov' },
+      { text: 'AWS IoT Core (MQTT broker)', bucket: 'comm' }, { text: 'Device Shadow service', bucket: 'comm' },
+      { text: 'IoT rules engine', bucket: 'ing' }, { text: 'Amazon Kinesis', bucket: 'ing' }, { text: 'Amazon SQS', bucket: 'ing' }, { text: 'AWS IoT Greengrass', bucket: 'ing' },
+      { text: 'Amazon S3', bucket: 'ana' }, { text: 'Amazon SageMaker', bucket: 'ana' },
+      { text: 'OTA firmware update campaign', bucket: 'app' }, { text: 'AWS IoT Device Management', bucket: 'app' }, { text: 'Customer mobile app', bucket: 'app' },
+    ],
+  });
+  matchGame($('#pillars-game'), {
+    buckets: [
+      { id: 'ops', label: 'Operational excellence' }, { id: 'sec', label: 'Security' }, { id: 'rel', label: 'Reliability' },
+      { id: 'perf', label: 'Performance efficiency' }, { id: 'cost', label: 'Cost optimisation' },
+    ],
+    items: [
+      { text: 'Implement OTA updates', bucket: 'ops' }, { text: 'Implement device bootstrapping', bucket: 'ops' }, { text: 'Document device communication patterns', bucket: 'ops' },
+      { text: 'Functional testing on physical assets', bucket: 'ops' }, { text: 'Plan for device provisioning', bucket: 'ops' },
+      { text: 'Least-privilege permissions', bucket: 'sec' }, { text: 'Secure device credentials at rest', bucket: 'sec' }, { text: 'Device identity lifecycle management', bucket: 'sec' },
+      { text: 'Simulate device behaviour at production scale', bucket: 'rel' }, { text: 'Buffer rules-engine output with queues', bucket: 'rel' }, { text: 'Design for failure and resiliency', bucket: 'rel' },
+      { text: 'Use managed services', bucket: 'perf' }, { text: 'Process data in batches', bucket: 'perf' }, { text: 'Event-driven architecture', bucket: 'perf' },
+      { text: 'Manufacturing cost trade-offs', bucket: 'cost' },
+    ],
+  });
+  matchGame($('#gw-game'), {
+    buckets: [{ id: 'r', label: 'Routing' }, { id: 'a', label: 'Aggregation' }, { id: 'o', label: 'Offloading' }],
+    items: [
+      { text: '/orders → order-service, /users → user-service', bucket: 'r' }, { text: 'One public URL hides 12 microservices', bucket: 'r' },
+      { text: 'One dashboard call fans out to 3 databases', bucket: 'a' }, { text: 'Combine device info + latest reading + alerts into one reply', bucket: 'a' },
+      { text: 'JWT authentication', bucket: 'o' }, { text: 'Rate limiting 100 req/s', bucket: 'o' }, { text: 'TLS (SSL) termination', bucket: 'o' },
+      { text: 'Response caching', bucket: 'o' }, { text: 'gzip compression', bucket: 'o' }, { text: 'Circuit breaking & retries', bucket: 'o' }, { text: 'Central request logging', bucket: 'o' },
+    ],
+  });
+})();
+</script>
+</body>
+</html>
