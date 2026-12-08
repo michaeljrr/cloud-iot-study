@@ -10,11 +10,10 @@
 <main><div class="page-grid"><nav class="toc"></nav><article class="content">
 
 <h1>Extra topics <span class="badge-extra">Extra</span></h1>
-<p class="lead">Background beyond the slides in the zip, chosen because it connects to course topics or fills a scheduled gap (Week 13: serverless and on-device AI). <b>Nothing on this page is from the provided lecture files.</b> Use it for context and deeper understanding, and prioritise the topic pages for the exam.</p>
+<p class="lead">Background beyond the slides in the zip, chosen because it connects to course topics <b>Nothing on this page is from the provided lecture files.</b> Use it for context and deeper understanding, and prioritise the topic pages for the exam.</p>
 <div class="meta-row" data-progress></div>
 <div data-practice="extras"></div>
 
-<div class="callout warn">Week 13's lecture (serverless / on-device AI) was not in the zip. The section below is a general primer. Check it against the actual slides when they're released.</div>
 
 <h2 id="serverless">Serverless &amp; edge computing</h2>
 <div class="cols-2">
@@ -42,6 +41,7 @@
 </div>
 
 <h3 class="toc-item" id="tinyml">On-device AI / TinyML</h3>
+<p>The lecture version (L19–L20: power budget, quantization, pruning, distillation, deployment, federated and split learning) is on the <a href="ai.html">Cloud &amp; on-device AI</a> page. The notes below add tooling and hardware beyond the slides.</p>
 <ul>
 <li><b>Why on device</b>: latency (no round trip), privacy (raw data stays local), bandwidth and energy (sending radio bits often costs more than computing locally), and it works offline. E.g. keyword spotting, gesture recognition from an IMU (L4), anomaly detection on vibration.</li>
 <li><b>Constraints</b>: MCU flash ~1–4 MB, SRAM ~0.3–0.5 MB (ESP32: 520 KB SRAM, see L2–L3), no FPU on some chips, mW power budget.</li>

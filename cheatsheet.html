@@ -26,7 +26,7 @@
 <main><div class="page-grid"><nav class="toc"></nav><article class="content">
 
 <h1>Formula sheet</h1>
-<p class="lead">Everything numeric from L2–L17 plus the Dell Kubernetes guide on one page. Print with Ctrl/Cmd + P: it reflows into three columns on A4. Items marked <span class="badge-extra">Extra</span> are not from the slides.</p>
+<p class="lead">Everything numeric from L2–L20 plus the Dell Kubernetes guide on one page. Print with Ctrl/Cmd + P: it reflows into three columns on A4. Items marked <span class="badge-extra">Extra</span> are not from the slides.</p>
 <p class="no-print"><button class="btn" onclick="window.print()">Print / save as PDF</button></p>
 
 <h2>Sheet</h2>
@@ -152,6 +152,36 @@
 <li><b>ETT = ETX · S/B</b>, route = Σ (bits ÷ Mb/s = µs).</li>
 <li>A–B–C (2 Mb/s 100%, 5 Mb/s 50%): ETX <b>3.00</b>, ETT <b>144 µs</b>. A–D–C (4 Mb/s 51%, 20 Mb/s 51%): ETX <b>3.92</b>, ETT <b>94.1 µs</b>.</li>
 <li>Dijkstra slide: S–B–C–D = 4 &lt; S–A–D = 5.</li>
+</ul></section>
+
+<section><h3>RFID <span class="lec">L18</span></h3><ul>
+<li>LF 120–150 kHz, HF 13.56 MHz: magnetic near-field, few cm. UHF ~900 MHz: radiated far-field, few m.</li>
+<li>Passive: harvests + modulates reader signal. Semi-passive: battery for circuitry, backscatter. Active: own transmitter.</li>
+<li>LF/HF reply = <b>load modulation</b> (mutual inductance, reader current). UHF = <b>backscatter</b> (two reflection levels, reader sends CW).</li>
+<li>Query tree: collision at p → query p0, p1. 0100/0111/1010 → 6 queries.</li>
+<li>Gen2: Query(Q) → <b>K = 2^Q</b> slots; RN16 → ACK(RN16) → EPC; QueryRep next slot.</li>
+<li><b>E = N·p·(1−p)^(N−1)</b>, p = 1/K. Max at <b>K = N</b>: E = (1−1/N)^(N−1) → <b>1/e ≈ 36.8%</b>. N = 2: 50%, N = 4: 42.2%.</li>
+<li>Caraoke: CFO = f_tag − f_reader. FFT peaks ≈ number of tags (close CFOs merge).</li>
+</ul></section>
+
+<section><h3>TinyML <span class="lec">L19</span></h3><ul>
+<li>Data rate: accel 100 × 3 × 2 B = <b>600 B/s</b>. Audio 16k × 2 B = 32 kB/s. Video 320×240×10×1 B = 768 kB/s.</li>
+<li>Dense layer ops = outputs × inputs: 64 × 150 = <b>9,600</b>.</li>
+<li><b>Time (h) ≈ battery Wh ÷ average W</b>. PineTime 3.8 V × 175 mAh ≈ 0.665 Wh. Target ≈ 1 mW → ~28 days.</li>
+<li>Pi Pico 2 W 520 kB SRAM / 4 MB flash. PineTime nRF52832 64 kB RAM / 512 kB flash.</li>
+<li>int8: <b>scale = a/127</b> (a = max|w|), code = round(w/scale). 0.063 @ 0.01 → 6 → 0.060, error 0.003.</li>
+<li>Size: FP32 4 B/weight, int8 1 B. 100k weights: 400 kB → 100 kB.</li>
+<li>Prune |w| &lt; 0.05: 4 of 8 zero, array still 8 long. Structured: 3×4 = 12 → 2×4 = 8 weights.</li>
+<li>KD: <b>w ← w − η∇(L_label + λ·L_distill)</b>. Hard 100/0/0 vs soft 80/15/5.</li>
+<li>Window 0.5 s × 100 Hz = <b>50 × 3</b>. Vibrate if score ≥ 0.90.</li>
+</ul></section>
+
+<section><h3>Learning across devices <span class="lec">L20</span></h3><ul>
+<li><b>FedAvg</b>: w = Σ (n_k/n)·w_k. 20 vs 80 windows → 20% / 80%.</li>
+<li>FL sends weights after several local steps. FD sends per-class score summaries. SL sends cut activations ↑ and gradients ↓ every minibatch.</li>
+<li>FD teacher: A (10, 80, 10) + B (20, 70, 10) → (15, 75, 10).</li>
+<li>FL size ∝ #params. SL size ∝ activation size × batch size.</li>
+<li>Non-IID + many local steps → updates diverge.</li>
 </ul></section>
 
 <section><h3>Handy constants</h3><ul>

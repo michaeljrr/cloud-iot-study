@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud &amp; On-Device AI · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="ai">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>Cloud &amp; on-device AI</h1>
+<p class="lead">L19 Cloud &amp; On-Device AI I (TinyML, compression, deployment) · L20 Cloud &amp; On-Device AI II (federated learning, federated distillation, split learning)</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="ai"></div>
+
+<div class="callout tip">The running example across both lectures is a <b>wearable</b> (the PineTime smartwatch). In L19 it detects a <b>double tap</b> from its accelerometer. In L20, several watches learn to recognise <b>Still / Walking / Running</b> without pooling their raw data.</div>
+
+<h2>Cloud and on-device inference (L19)</h2>
+
+<h3 class="toc-item">The double-tap pipeline</h3>
+<p>Every TinyML application in the lecture has the same four stages:</p>
+<div class="table-wrap"><table>
+<tr><th>Stage</th><th>Double-tap example</th></tr>
+<tr><td><b>Measure</b></td><td>3-D acceleration (x, y, z) from the PineTime's Bosch BMA425 accelerometer</td></tr>
+<tr><td><b>Prepare input</b></td><td>A window of consecutive samples</td></tr>
+<tr><td><b>Run inference</b></td><td>Classify it as double tap, single tap or other motion</td></tr>
+<tr><td><b>Act</b></td><td>Vibrate when a double tap is detected</td></tr>
+</table></div>
+<p>The design question the lecture keeps returning to: with <b>always-on sensing</b>, how long can the wearable run between charges?</p>
+
+<h3 class="toc-item">Conventional programming vs machine learning</h3>
+<div class="cols-2">
+<div class="card"><h3>Handwritten rule</h3>The programmer writes the rules: count acceleration peaks, then check peak height and spacing.</div>
+<div class="card"><h3>Trained classifier</h3>Patterns are learned from <b>labelled examples</b>. The device applies a model already trained on labelled motion windows.</div>
+</div>
+<p>Same input (a window of accelerometer samples), same output (double tap / single tap / other). <b>Why ML for IoT sensing?</b> Double taps differ in strength and spacing across users and wearing positions. Training on labelled examples that cover those variations handles them without hand-tuning every rule.</p>
+
+<h3 class="toc-item">Raw sensor data rates</h3>
+<div class="table-wrap"><table>
+<tr><th>Sensor</th><th>Calculation</th><th>Data rate</th></tr>
+<tr><td>3-axis accelerometer</td><td>100 samples/s × 3 axes × 2 B</td><td><b>600 B/s</b></td></tr>
+<tr><td>Mono audio</td><td>16,000 samples/s × 2 B</td><td><b>32 kB/s</b></td></tr>
+<tr><td>Grayscale video</td><td>320 × 240 pixels × 10 frames/s × 1 B</td><td><b>768 kB/s</b></td></tr>
+</table></div>
+<p>Scale matters: 1,000 accelerometers at 600 B/s each produce <b>600 kB/s</b> of raw data. That is one reason to run inference on the device and send only results.</p>
+
+<h3 class="toc-item">Training vs inference</h3>
+<div class="cols-2">
+<div class="card"><h3>Training (once, on a computer)</h3>Labelled sensor data (samples + gesture labels) → <b>fit the model</b> (learn the weights) → save the trained model.</div>
+<div class="card"><h3>Inference (repeatedly, on the device)</h3>New sensor window → <b>apply the trained model</b> (run its computations) → gesture scores (double tap / single tap / other).</div>
+</div>
+<p>A dense layer is a matrix–vector product. The slide's layer has <b>weights 64 × 150</b>, <b>input 150 × 1</b> and <b>output 64 × 1</b>, so it needs <b>64 × 150 = 9,600 operations</b> (multiply–accumulates). The input of 150 is the 50 × 3 accelerometer window flattened.</p>
+<div class="formula">Operations in a dense layer = outputs × inputs          (64 × 150 = 9,600)</div>
+
+<h3 class="toc-item">Where should inference run?</h3>
+<div class="table-wrap"><table>
+<tr><th>Placement</th><th>When it fits</th><th>What the device does</th></tr>
+<tr><td><b>Cloud inference</b></td><td>Video analysis needs a model larger than the camera can run</td><td>Send sensor data and wait for the result</td></tr>
+<tr><td><b>On-device inference</b></td><td>A voice control needs to respond even when offline</td><td>Respond on the device</td></tr>
+<tr><td><b>Local inference + event upload</b></td><td>A watch responds locally and keeps a cloud event log</td><td>Run inference locally and send selected detections</td></tr>
+</table></div>
+<p>The summary rule: <b>choose placement by model size, response time and device energy</b>.</p>
+
+<h3 class="toc-item">Three platform tiers</h3>
+<div class="table-wrap"><table>
+<tr><th>Platform</th><th>Example hardware</th><th>Working memory</th><th>Persistent storage</th></tr>
+<tr><td>Cloud</td><td>NVIDIA Rubin GPU</td><td>288 GB HBM4 per GPU</td><td>4 × 8 TB cache SSD per compute tray</td></tr>
+<tr><td>Mobile</td><td>Google Pixel 11 Pro</td><td>12 GB RAM</td><td>256 GB internal</td></tr>
+<tr><td>TinyML</td><td>Raspberry Pi Pico 2 W</td><td><b>520 kB SRAM</b></td><td><b>4 MB</b> onboard flash</td></tr>
+</table></div>
+<p>From cloud to TinyML, working memory shrinks by about <b>six orders of magnitude</b> (288 GB → 520 kB).</p>
+
+<h3 class="toc-item">Why power matters at the edge</h3>
+<p>For battery-powered IoT the primary constraint is <b>average device power</b>, the sum of sensing, inference, radio and idle power averaged over time.</p>
+<div class="formula">Operating time (h) ≈ usable battery energy (Wh) ÷ average power (W)
+Battery energy (Wh) = voltage (V) × capacity (Ah)</div>
+<p><b>PineTime</b>: 3.8 V, 170–180 mAh ≈ <b>0.65–0.68 Wh</b> nominal. Reported battery life went from <b>3–5 days</b> on earlier firmware to <b>&gt;10 days</b> on InfiniTime 1.13. Same battery and hardware, so the firmware cut the average power.</p>
+<div class="callout exam"><span class="label">Worked example</span>
+0.665 Wh over 4 days (96 h) → average power ≈ 0.665 / 96 = <b>6.9 mW</b>. Over 10 days (240 h) → <b>≤ 2.8 mW</b>. At the TinyML target of 1 mW, the same battery lasts 0.665 / 0.001 = 665 h ≈ <b>28 days</b>.</div>
+
+<div class="lab" id="lab-pow">
+  <div class="lab-title">Battery life from a duty-cycled power budget</div>
+  <div class="controls">
+    <label>Battery voltage (V)<input type="number" id="pw-v" value="3.8" step="0.1"></label>
+    <label>Capacity (mAh)<input type="number" id="pw-c" value="175"></label>
+    <label>Active power (mW)<input type="number" id="pw-a" value="30"></label>
+    <label>Active time (% of time)<input type="number" id="pw-d" value="2" step="0.1"></label>
+    <label>Sleep / idle power (mW)<input type="number" id="pw-s" value="0.4" step="0.05"></label>
+  </div>
+  <div id="pw-plot"></div>
+  <div class="output" id="pw-out"></div>
+</div>
+
+<h2>TinyML applications and constraints (L19)</h2>
+<p><b>TinyML</b> = machine learning on small, low-power devices such as microcontrollers (MCUs).</p>
+<ul>
+<li>Design target for always-on sensing: about <b>1 mW on average</b>. Short active periods can draw <b>tens of mW</b>.</li>
+<li>Powered by coin cells or energy harvesting for long operating life.</li>
+<li>Radio: <b>BLE</b>, with short updates at low data rates (see <a href="networking.html">BLE &amp; mesh</a>).</li>
+<li><b>Applications</b>: voice (wake-word detection), camera (person detection), accelerometer (gesture recognition), predictive maintenance and healthcare, solar-powered sensing (local calibration).</li>
+</ul>
+
+<h3 class="toc-item">Choosing an ML model for an IoT device</h3>
+<div class="table-wrap"><table>
+<tr><th>Requirement</th><th>What to check</th></tr>
+<tr><td><b>Power budget</b></td><td>Average device power low enough for the target battery life</td></tr>
+<tr><td><b>Detection quality</b></td><td>Missed taps and false triggers on representative data</td></tr>
+<tr><td><b>Timing</b></td><td>Response deadline and an inference budget, e.g. 50 ms</td></tr>
+<tr><td><b>Memory</b></td><td>Firmware and model fit in <b>flash</b>. Working data fits in <b>RAM</b>.</td></tr>
+<tr><td><b>Runtime support</b></td><td>Supported model operators and numeric format</td></tr>
+</table></div>
+
+<h3 class="toc-item">Challenges</h3>
+<ul>
+<li><b>Power budget</b>: less than 1 mW.</li>
+<li><b>Small RAM</b>: tens of kilobytes on some devices.</li>
+<li><b>Limited compute</b>: e.g. &lt;100 million instructions/s.</li>
+<li>Limited OS and library support.</li>
+<li>Heterogeneous devices.</li>
+</ul>
+<p><b>PineTime</b>: Nordic <b>nRF52832</b> MCU with <b>512 kB internal flash</b> and <b>64 kB RAM</b>.</p>
+
+<h2>Model compression (L19)</h2>
+<p>How can a model fit on the device? Three methods:</p>
+<div class="table-wrap"><table>
+<tr><th>Method</th><th>What changes</th><th>What to check</th></tr>
+<tr><td><b>Quantization</b></td><td>Fewer bits per weight or model value</td><td>Model size, accuracy and latency</td></tr>
+<tr><td><b>Pruning</b></td><td>Removal of selected weights or groups</td><td>Runtime support for a smaller or sparse model</td></tr>
+<tr><td><b>Knowledge distillation</b></td><td>A smaller <b>student</b> trained with a <b>teacher's</b> outputs</td><td>Student accuracy and resource use</td></tr>
+</table></div>
+
+<h3 class="toc-item">Quantization</h3>
+<p>Fewer bits per model value: a smaller model with potential speed gains. The lecture maps <b>32-bit floats → 8-bit integer codes</b> symmetrically: the range [−a, +a] maps onto codes [−127, +127], where <b>a = the largest absolute weight</b>.</p>
+<ul>
+<li><b>Scale</b>: the gap between adjacent represented values, <b>a ÷ 127</b>.</li>
+<li><b>Zero point</b>: the integer code for real zero (0 in this symmetric example).</li>
+</ul>
+<div class="formula">scale = a / 127          (a = max |w|)
+code  = round(w / scale) + zero point
+ŵ     = (code − zero point) × scale
+size  = #weights × bits / 8   bytes          (FP32: 4 B each, int8: 1 B each)</div>
+<div class="callout exam"><span class="label">Slide example</span>
+Scale 0.01, zero point 0. FP32 weight <b>0.063</b> → 0.063 ÷ 0.01 = 6.3 → round → code <b>6</b> → approx. weight 6 × 0.01 = <b>0.060</b>. Absolute error = |0.063 − 0.060| = <b>0.003</b>.<br>
+100,000 weights: <b>400 kB</b> in FP32, <b>100 kB</b> in int8, before scale and metadata overhead.</div>
+
+<div class="lab" id="lab-int8">
+  <div class="lab-title">int8 quantization of one weight</div>
+  <div class="controls">
+    <label>Largest |weight| a<input type="number" id="q8-a" value="1.27" step="0.01"></label>
+    <label>Weight w<input type="number" id="q8-w" value="0.063" step="0.001"></label>
+    <label>Bits<select id="q8-b"><option>4</option><option>6</option><option selected>8</option></select></label>
+    <label>Number of weights<input type="number" id="q8-n" value="100000"></label>
+  </div>
+  <div id="q8-plot"></div>
+  <div class="output" id="q8-out"></div>
+</div>
+
+<h3 class="toc-item">Quantization-aware training (QAT)</h3>
+<p>Use QAT if converting a trained model to int8 hurts detection quality.</p>
+<ol class="steps">
+<li><b>Trainable weights</b> keep full-precision updates.</li>
+<li><b>Simulated INT8 inference</b>: the forward pass simulates rounding and clipping.</li>
+<li><b>Training loss</b> compares the output with the gesture labels, and the trainable weights are updated.</li>
+<li>After training, <b>export the real INT8 model</b> for the supported MCU kernels.</li>
+</ol>
+<p>The model learns weights that still work after rounding, instead of being rounded after the fact (post-training quantization).</p>
+
+<h3 class="toc-item">Adaptive precision (2026 wearable study)</h3>
+<p>Higher precision for more complex motion windows. There are three paths, INT4, mixed INT4–INT6 and INT8, measured on an Arduino Nano 33 BLE Sense Rev2:</p>
+<div class="table-wrap"><table>
+<tr><th>Method</th><th>Exported package</th><th>Mean accuracy</th><th>Energy per inference</th></tr>
+<tr><td>FP32</td><td>154.0 kB</td><td>93.23%</td><td>1.07 mJ</td></tr>
+<tr><td>INT8 QAT</td><td>38.4 kB</td><td>92.43%</td><td>≈0.58 mJ</td></tr>
+<tr><td>Uniform INT4</td><td>19.6 kB</td><td>87.97%</td><td>≈0.45 mJ</td></tr>
+<tr><td><b>Adaptive precision</b></td><td>28.1 kB</td><td><b>92.77%</b></td><td><b>0.47 mJ</b></td></tr>
+</table></div>
+<p>Adaptive precision keeps accuracy close to FP32 while cutting energy per inference. Uniform INT4 is the smallest but loses about 5 points of accuracy. Notice INT8 is about 4× smaller than FP32 (154 → 38.4 kB), as the bits predict.</p>
+
+<h3 class="toc-item">Pruning</h3>
+<p>Remove selected weights or entire units from a trained model.</p>
+<div class="cols-2">
+<div class="card"><h3>Weight pruning</h3>Set selected weights to <b>zero</b>. Example rule: zero every weight with <b>|w| &lt; 0.05</b> (magnitude threshold).</div>
+<div class="card"><h3>Structured pruning</h3>Remove an <b>entire neuron or channel</b> and its connections, then update the next layer.</div>
+</div>
+<div class="callout exam"><span class="label">Slide example: magnitude threshold 0.05</span>
+Before: 0.41, 0.02, −0.18, 0.01, −0.03, 0.29, 0.04, −0.36<br>
+After: 0.41, <b>0</b>, −0.18, <b>0</b>, <b>0</b>, 0.29, <b>0</b>, −0.36<br>
+Four of eight weights become zero, <b>but the dense array still has eight positions</b>. Sparse storage can omit the zeros but must record the remaining positions, and the runtime must support it.</div>
+<div class="callout exam"><span class="label">Slide example: structured pruning</span>
+Original dense layer: 3 outputs × 4 inputs = <b>12 weights</b>. Remove one output → 2 outputs × 4 inputs = <b>8 weights</b>. A smaller dense layer schedules fewer operations on any runtime, so this suits microcontrollers. Keep the revised model only if accuracy and <b>measured device energy</b> meet the design targets.</div>
+
+<div class="lab" id="lab-prune">
+  <div class="lab-title">Magnitude pruning: choose the threshold</div>
+  <div class="controls">
+    <label>Weights<input type="text" id="pr-w" value="0.41, 0.02, -0.18, 0.01, -0.03, 0.29, 0.04, -0.36" style="min-width:260px"></label>
+    <label>Threshold |w| &lt;<input type="number" id="pr-t" value="0.05" step="0.01"></label>
+  </div>
+  <div class="output" id="pr-out"></div>
+</div>
+
+<h3 class="toc-item">Knowledge distillation</h3>
+<p>Train a compact <b>student</b> model with outputs from a learned <b>teacher</b>: match the teacher's class probabilities for the same input.</p>
+<div class="table-wrap"><table>
+<tr><th>Target</th><th>Double tap</th><th>Single tap</th><th>Other motion</th></tr>
+<tr><td>Hard label</td><td>100%</td><td>0%</td><td>0%</td></tr>
+<tr><td>Teacher soft target</td><td>80%</td><td>15%</td><td>5%</td></tr>
+</table></div>
+<p>The soft target carries more information than the label: the teacher rates a single tap as <b>more plausible than unrelated motion</b>. The student learns how classes relate, not just which one is right.</p>
+<div class="formula">w ← w − η ∇( label loss + λ × distillation loss )
+  η = learning rate,  λ = weight on the distillation loss
+  label loss:        student prediction vs the true label
+  distillation loss: student vs teacher probabilities for the same input
+  Only the student's weights are updated.</div>
+
+<h2>Deploying a TinyML application (L19)</h2>
+<div class="cols-2">
+<div class="card"><h3>Prepare once on a computer</h3><ol class="steps">
+<li><b>Train</b> the model: learn three motion classes.</li>
+<li><b>Prepare</b> the model: compress and export it for the MCU.</li>
+<li><b>Flash</b> the wearable: install the model and firmware.</li></ol></div>
+<div class="card"><h3>Repeat in the wearable firmware</h3><ol class="steps">
+<li><b>Read sensor</b>: collect 3-axis acceleration.</li>
+<li><b>Preprocess</b>: form the 50 × 3 model input.</li>
+<li><b>Run inference</b>: the interpreter runs the trained model.</li>
+<li><b>Postprocess</b>: check the double-tap score against the threshold.</li>
+<li><b>Respond</b>: vibrate when the threshold is met.</li></ol></div>
+</div>
+<p><b>Flash</b> stores the model and firmware. <b>RAM</b> holds the current input and intermediate results.</p>
+
+<h3 class="toc-item">Putting the trained model on the MCU</h3>
+<p>The device needs a <b>model file</b> and a <b>runtime</b> that can execute it.</p>
+<ol class="steps">
+<li><b>Convert</b>: export weights and operations to a <code>.tflite</code> file with the <b>TensorFlow Lite converter</b> (on the computer).</li>
+<li><b>Build and flash</b>: embed the model bytes in the firmware and write it to flash.</li>
+<li><b>Execute</b>: <b>LiteRT for Microcontrollers</b> (formerly TensorFlow Lite Micro) reads the model and runs the operations.</li>
+</ol>
+<p>Check <b>operator support</b>, <b>model size in flash</b> and <b>working RAM</b>.</p>
+
+<h3 class="toc-item">Preparing sensor input</h3>
+<p>The model input is a <b>50 × 3</b> window: <b>0.50 s × 100 samples/s = 50</b> rows (after resampling to 100 Hz), each with x, y and z. A double tap recorded on the index finger lasts well under half a second, so it fits in one window.</p>
+<p><b>Repeat the training preprocessing</b> exactly on the device, and <b>match the deployed model's input data type</b> (e.g. int8 for a quantized model).</p>
+
+<h3 class="toc-item">Running inference on the MCU</h3>
+<div class="table-wrap"><table>
+<tr><th>When</th><th>Step</th><th>What it does</th></tr>
+<tr><td rowspan="2">Once at startup</td><td>1. Create the interpreter</td><td>Use the trained model stored in flash</td></tr>
+<tr><td>2. Allocate tensor memory</td><td>Assign RAM for inputs, outputs and intermediate values</td></tr>
+<tr><td rowspan="3">For each 50 × 3 window</td><td>3. Fill the input tensor</td><td>Copy in the prepared samples</td></tr>
+<tr><td>4. Invoke the model</td><td>Compute the three motion-class scores</td></tr>
+<tr><td>5. Read the output tensor</td><td>Give the double-tap score to the firmware</td></tr>
+</table></div>
+
+<h3 class="toc-item">Turning scores into an action</h3>
+<div class="table-wrap"><table>
+<tr><th>Model output (double / single / other)</th><th>Firmware check (threshold 0.90)</th><th>Action</th></tr>
+<tr><td>0.93 / 0.05 / 0.02</td><td>0.93 ≥ 0.90</td><td><b>Vibrate</b></td></tr>
+<tr><td>0.62 / 0.30 / 0.08</td><td>0.62 &lt; 0.90</td><td>Continue monitoring</td></tr>
+</table></div>
+<p>Tune the threshold on <b>validation data</b> to balance <b>missed taps</b> (threshold too high) against <b>false alerts</b> (threshold too low).</p>
+
+<div class="lab" id="lab-thr">
+  <div class="lab-title">Threshold trade-off on validation windows (synthetic scores)</div>
+  <div class="controls">
+    <label>Threshold<input type="range" id="th-t" min="0.3" max="0.99" step="0.01" value="0.9"></label>
+    <label>Score spread<input type="range" id="th-s" min="0.03" max="0.25" step="0.01" value="0.08"></label>
+  </div>
+  <div id="th-plot"></div>
+  <div class="output" id="th-out"></div>
+</div>
+
+<h2>Learning across devices (L20)</h2>
+<p><b>Training data are spread across users.</b> Activity recognition from wearable motion (Still / Walking / Running): watch A records mostly walking, watch B mostly running. A shared model can learn from both activity patterns.</p>
+<div class="cols-2">
+<div class="card"><h3>Central training</h3>Pool raw recordings from many devices and train on the server. <b>Problem</b>: uploading raw readings uses bandwidth and gives the server personal sensor traces.</div>
+<div class="card"><h3>Training with local data</h3>Keep recordings on the devices. Devices create and send <b>training messages</b>, and the server coordinates training.</div>
+</div>
+<p>Three ways to train across devices, differing in <b>what the training message is</b>:</p>
+<ul>
+<li><b>Federated learning (FL)</b>: train local models and exchange <b>weight updates</b>.</li>
+<li><b>Federated distillation (FD)</b>: train local models using <b>peer predictions</b>.</li>
+<li><b>Split learning (SL)</b>: split <b>one model</b> and exchange <b>features and feedback</b> (gradients).</li>
+</ul>
+
+<h2>Federated learning (L20)</h2>
+<h3 class="toc-item">One round of FL</h3>
+<p><b>Clients</b> are participating devices that learn one shared model from local data.</p>
+<ol class="steps">
+<li>Each client trains a local copy on its own data and <b>uploads its updated weights</b>.</li>
+<li>The server <b>aggregates</b>: averages the weights.</li>
+<li>Clients <b>download the shared weights</b> for the next round.</li>
+</ol>
+
+<h3 class="toc-item">Federated averaging (FedAvg)</h3>
+<p>FedAvg combines <b>corresponding model weights</b>. Clients with more training examples contribute more to the average.</p>
+<div class="formula">w_shared = Σ_k (n_k / n) · w_k          n = Σ_k n_k
+Slide: client A has 20 windows, client B has 80 → A contributes 20%, B 80%
+       w_shared = 0.2 · w_A + 0.8 · w_B</div>
+
+<div class="lab" id="lab-fedavg">
+  <div class="lab-title">FedAvg: weighted average of one weight</div>
+  <div class="controls">
+    <label>Client A windows<input type="number" id="fa-na" value="20"></label>
+    <label>Client A weight<input type="number" id="fa-wa" value="0.50" step="0.01"></label>
+    <label>Client B windows<input type="number" id="fa-nb" value="80"></label>
+    <label>Client B weight<input type="number" id="fa-wb" value="0.20" step="0.01"></label>
+    <label>Client C windows<input type="number" id="fa-nc" value="0"></label>
+    <label>Client C weight<input type="number" id="fa-wc" value="0.00" step="0.01"></label>
+  </div>
+  <div class="output" id="fa-out"></div>
+</div>
+
+<h3 class="toc-item">Non-IID data</h3>
+<ul>
+<li>In FedAvg, <b>sample count</b> (not data quality) determines each client's weight.</li>
+<li><b>IID</b>: samples drawn independently from the same distribution.</li>
+<li><b>Non-IID example</b>: client A sees 10% Still / 80% Walking / 10% Running; client B sees 10% / 20% / 70%.</li>
+<li>Different activity mixes can <b>pull local updates in different directions</b>.</li>
+</ul>
+<p><b>Effect on accuracy</b>: on image benchmarks (MNIST digits, CIFAR-10 objects), an <b>IID split</b> reaches higher test accuracy over communication rounds than a split with <b>one class per client</b>. Both benchmarks show lower accuracy for the one-class split.</p>
+
+<h3 class="toc-item">Local steps vs exchanges</h3>
+<p>Train for <b>several local steps</b> before each exchange to use <b>fewer communication rounds</b> (e.g. train–train–train–exchange instead of train–exchange after every step). The cost: <b>more local steps can make model updates diverge on non-IID data</b>, because each client drifts towards its own activity mix.</p>
+
+<h3 class="toc-item">Case study: Gboard next-word prediction</h3>
+<ul>
+<li><b>Earlier</b>: phones trained Gboard models locally and uploaded model updates (classic FL).</li>
+<li><b>2026 deployment</b> (confidential federated learning): phones send <b>encrypted examples</b> for server training. A <b>trusted execution environment (TEE)</b> isolates the training process.</li>
+</ul>
+
+<h2>Federated distillation (L20)</h2>
+<p>In basic FL, <b>larger models mean more weights to send each round</b>. Federated distillation instead exchanges <b>summaries of class scores</b>, which are much smaller.</p>
+<ol class="steps">
+<li>Devices <b>summarise their class scores</b>.</li>
+<li>The server <b>combines</b> the scores.</li>
+<li>Devices use the combined scores as <b>teacher targets</b> (knowledge distillation, as in L19).</li>
+</ol>
+
+<h3 class="toc-item">One score summary per activity</h3>
+<p>Group each device's labelled examples by their <b>true activity</b>, then average each output score across the examples in that group.</p>
+<div class="table-wrap"><table>
+<tr><th>Watch A, examples labelled Walking</th><th>Still</th><th>Walking</th><th>Running</th></tr>
+<tr><td>Example 1</td><td>15%</td><td>75%</td><td>10%</td></tr>
+<tr><td>Example 2</td><td>5%</td><td>85%</td><td>10%</td></tr>
+<tr><td><b>Summary sent</b></td><td><b>10%</b></td><td><b>80%</b></td><td><b>10%</b></td></tr>
+</table></div>
+
+<h3 class="toc-item">Training with peer predictions</h3>
+<p>The server averages peer scores for each activity label. Watch C uses its example's <b>Walking</b> label to select the teacher scores:</p>
+<div class="formula">Walking summaries (Still, Walking, Running):
+  Watch A  10%, 80%, 10%
+  Watch B  20%, 70%, 10%
+  Teacher for C = average = 15%, 75%, 10%
+Watch C trains on its own Walking examples with this teacher target.</div>
+
+<div class="lab" id="lab-fd">
+  <div class="lab-title">Federated distillation: build the teacher target</div>
+  <div class="controls">
+    <label>Watch A examples (Still, Walking, Running per line)<textarea id="fd-a" rows="3">15, 75, 10
+5, 85, 10</textarea></label>
+    <label>Watch B examples<textarea id="fd-b" rows="3">25, 65, 10
+15, 75, 10</textarea></label>
+  </div>
+  <div class="output" id="fd-out"></div>
+</div>
+
+<h3 class="toc-item">Communication vs accuracy</h3>
+<ul>
+<li>In the lecture's experiment, <b>FD sent fewer bits</b> per pass through the training data (log scale) <b>but had lower test accuracy</b> than FL.</li>
+<li><b>Variant with shared reference examples</b>: every device predicts on the <b>same shared reference examples</b>, and the server combines predictions per example. A 2026 approach gives <b>less weight to uncertain predictions</b>. Each device still trains its own model.</li>
+</ul>
+
+<h2>Split learning (L20)</h2>
+<p>A device may be <b>unable to train the full model</b>. Split learning trains the <b>early layers on the device</b> and the <b>later layers on the server</b>. The <b>cut layer</b> marks the boundary.</p>
+<ul>
+<li>FD shares <b>final scores</b>. SL exchanges <b>intermediate features and gradients</b>.</li>
+<li>Messages move at <b>every training step</b>.</li>
+</ul>
+
+<h3 class="toc-item">Training across the cut layer</h3>
+<ol class="steps">
+<li><b>Device</b>: early layers process motion data and send the <b>cut activations</b> (intermediate features).</li>
+<li><b>Server</b>: later layers predict the activity, <b>compute the loss</b> and update the later layers. The server needs the <b>activity labels</b> for this.</li>
+<li>Server returns the <b>gradient at the cut</b>.</li>
+<li><b>Device</b>: uses that gradient to compute weight updates for the early layers.</li>
+</ol>
+
+<h3 class="toc-item">Communication size and frequency: FL vs SL</h3>
+<div class="table-wrap"><table>
+<tr><th></th><th>Federated learning</th><th>Split learning</th></tr>
+<tr><td>What moves</td><td>Model parameters</td><td>Cut activations and gradients</td></tr>
+<tr><td>When</td><td>Usually after several steps</td><td>At each training step</td></tr>
+<tr><td>What sets the size</td><td>Number of model parameters</td><td>Activation size and batch size</td></tr>
+</table></div>
+<p>Total communication = message size × exchange frequency. <b>Choose the cut</b> to balance device compute against network traffic. <b>Adaptive model splitting</b> (Jetson research testbed, 2026) moves the cut as device workload and network conditions change.</p>
+
+<div class="lab" id="lab-comm">
+  <div class="lab-title">FL vs SL traffic for one pass over a device's data</div>
+  <div class="controls">
+    <label>Model parameters<input type="number" id="cm-p" value="100000"></label>
+    <label>Local steps per FL round<input type="number" id="cm-k" value="5"></label>
+    <label>Training samples on the device<input type="number" id="cm-n" value="2000"></label>
+    <label>Batch size<input type="number" id="cm-b" value="20"></label>
+    <label>Cut activation size (values per sample)<input type="number" id="cm-a" value="64"></label>
+    <label>Bytes per value<input type="number" id="cm-q" value="4"></label>
+  </div>
+  <div class="output" id="cm-out"></div>
+</div>
+
+<h3 class="toc-item">Sequential vs parallel split learning</h3>
+<div class="cols-2">
+<div class="card"><h3>Sequential</h3>Devices <b>take turns</b> training with the server, one after another.</div>
+<div class="card"><h3>Parallel (with concatenation)</h3>Devices send features <b>in the same step</b> and the server concatenates them (e.g. cats from one device, dogs from another in the same step).</div>
+</div>
+<p>The open question: how many samples should each device process per exchange? A <b>minibatch</b> is the group of samples used in one training step. For the same data, <b>larger batches send more at once and need fewer exchanges</b> (experiment: non-IID MNIST, 10 devices, none delayed).</p>
+
+<h3 class="toc-item">Stragglers</h3>
+<ul>
+<li><b>Straggler</b>: a device that misses the server's training deadline.</li>
+<li><b>Fixed concatenation</b> waits for a feature block from <b>every</b> scheduled device, so one straggler stalls the step.</li>
+<li><b>Average pooling</b> can use aligned features of the <b>same label</b> from the ready devices. Example: Walking batch at the deadline, A ready, B late, C ready → average A and C.</li>
+<li>Risk: <b>frequent skips can under-represent the late device's activities</b>.</li>
+</ul>
+<p><b>Federated split distillation</b>: the server trains with the ready devices, so a late device misses that step's gradient. Instead, the server sends <b>teacher activity scores</b> back, and the device's <b>local predictor learns from the scores</b>. As in FD, predictions serve as training targets, but here they come from the server's teacher.</p>
+
+<h2>Comparing FL, FD and SL</h2>
+<div class="table-wrap"><table>
+<tr><th>Method</th><th>What is exchanged</th><th>How often</th><th>When it fits</th></tr>
+<tr><td><b>Federated learning</b></td><td>Model weights or updates</td><td>Once per round, after local steps</td><td>Clients can train the same full model and send its updates</td></tr>
+<tr><td><b>Federated distillation</b></td><td>Prediction scores from local models</td><td>At exchange rounds</td><td>Models share output labels, and exchanging scores saves traffic</td></tr>
+<tr><td><b>Split learning</b></td><td>Activations and gradients at the cut</td><td>During each minibatch</td><td>Clients need help training the full model, and the link supports frequent exchanges</td></tr>
+</table></div>
+<p>Compare <b>accuracy</b>, <b>device workload</b> and <b>total traffic</b> for the same task.</p>
+
+<div class="lab" id="lab-sort">
+  <div class="lab-title">Sort it: FL, FD or SL?</div>
+  <div id="sort-game"></div>
+</div>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>Asymmetric (affine) quantization</b>: for values in [min, max], scale = (max − min)/255 and the zero point is a non-zero integer chosen so that 0.0 maps exactly to a code. TFLite uses symmetric int8 for weights and asymmetric for activations.</li>
+<li><b>Distillation temperature</b>: soft targets are often computed as softmax(z/T) with T &gt; 1, which flattens the teacher's distribution so the small "dark knowledge" probabilities (like 15% single tap) carry more signal.</li>
+<li><b>Peak RAM</b> on an MCU is set by the largest pair of tensors alive at once (the "tensor arena" in TFLite Micro), not by the model size in flash.</li>
+<li><b>FL privacy is not automatic</b>: model updates can leak information about training data. Real systems add <b>secure aggregation</b> (the server sees only the sum) and <b>differential privacy</b> (clipped, noised updates). FedProx adds a proximal term to curb client drift on non-IID data.</li>
+<li>In <b>U-shaped split learning</b> the last layers also run on the device, so the server never needs the labels.</li>
+<li>Serverless functions and edge computing for IoT are covered on the <a href="extras.html#serverless">Extras</a> page.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/ai.js"></script>
+</body>
+</html>

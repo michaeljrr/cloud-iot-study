@@ -468,5 +468,178 @@
       sol: `Both poll-to-final spans are the same physical time, so k̂ = (D_B + R_B)/(R_A + D_A) = (${db} + ${f(RB, 5)})/(${f(RA, 5)} + ${da}) = <b>${f(kh, 4)}</b>. Then ToF = (R_A − D_B/k̂)/2 = ${f((RA - db / kh) / 2, 4)} ns.` };
   });
 
+  // ================= RFID (L18) =================
+  add('rfid-eff', 'rfid', 'num', 'Gen2 slot efficiency', R => {
+    const N = R.ri(2, 30), Q = R.ri(1, 6), K = 2 ** Q, p = 1 / K, E = N * p * (1 - p) ** (N - 1);
+    return { q: `EPC Gen2 round with <b>N = ${N}</b> tags and <b>Q = ${Q}</b>. Each tag picks a slot uniformly at random. What fraction of slots (in %) is expected to hold exactly one reply?`, ans: 100 * E, unit: '%',
+      sol: `K = 2^${Q} = ${K}, p = 1/${K}. E = N·p·(1−p)^(N−1) = ${N} × ${f(p, 4)} × ${f(1 - p, 4)}^${N - 1} = <b>${f(100 * E, 3)}%</b> (≈ ${f(K * E, 3)} successful slots). Best K would be ≈ N = ${N}.` };
+  });
+  add('rfid-eff-kn', 'rfid', 'num', 'Slot efficiency at K = N', R => {
+    const N = R.pick([2, 3, 4, 5, 8, 10, 16, 32]), E = (1 - 1 / N) ** (N - 1);
+    return { q: `With the slot count set to the model optimum K = N for <b>N = ${N}</b> tags, what is the expected slot efficiency (%)?`, ans: 100 * E, unit: '%',
+      sol: `E = (1 − 1/N)^(N−1) = (${f(1 - 1 / N, 4)})^${N - 1} = <b>${f(100 * E, 3)}%</b>. It falls toward 1/e ≈ 36.8% as N grows (N = 2: 50%, N = 4: 42.2%).` };
+  });
+  add('rfid-best-q', 'rfid', 'num', 'Choosing Q for a tag estimate', R => {
+    const N = R.ri(3, 200);
+    const E = k => N / k * (1 - 1 / k) ** (N - 1);
+    let best = 0; for (let q = 1; q <= 10; q++) if (E(2 ** q) > E(2 ** best)) best = q;
+    return { q: `A reader estimates <b>${N}</b> tags in range. Gen2 only allows K = 2^Q slots. Which Q maximises the model's slot efficiency?`, ans: best, abs: 0.5,
+      sol: `The model optimum is K = N = ${N}. Neighbouring powers of two: ${2 ** Math.floor(Math.log2(N))} and ${2 ** Math.ceil(Math.log2(N))}. E(2^${best}) = ${f(100 * E(2 ** best), 3)}% is the larger, so <b>Q = ${best}</b>.` };
+  });
+  add('rfid-round', 'rfid', 'num', 'Counting successful slots in a round', R => {
+    const K = R.pick([4, 8]), N = R.ri(3, K + 2), names = 'ABCDEFGHIJ'.split('');
+    const pick = Array.from({ length: N }, () => R.ri(1, K));
+    const cnt = Array(K + 1).fill(0); pick.forEach(s => cnt[s]++);
+    const ok = cnt.filter(c => c === 1).length, col = cnt.filter(c => c > 1).length, em = K - ok - col;
+    return { q: `A Gen2 round has K = ${K} slots. Tags pick: ${pick.map((s, i) => `${names[i]} → slot ${s}`).join(', ')}. How many slots carry exactly one reply (a successful read)?`, ans: ok, abs: 0.5,
+      sol: `Slots: ${cnt.slice(1).map((c, i) => `${i + 1}: ${c}`).join(', ')}. Successful = <b>${ok}</b>, collisions = ${col}, empty = ${em}. Efficiency this round = ${f(100 * ok / K, 3)}%.` };
+  });
+  add('rfid-qt', 'rfid', 'num', 'Query-tree queries', R => {
+    const L = 4, ids = new Set(); const n = R.ri(2, 4); while (ids.size < n) ids.add(R.ri(0, 15).toString(2).padStart(L, '0'));
+    const arr = [...ids], queue = ['0', '1'], log = [];
+    while (queue.length) { const p = queue.shift(); const r = arr.filter(x => x.startsWith(p)); log.push(`${p}: ${r.length === 0 ? 'none' : r.length === 1 ? r[0] : 'collision'}`); if (r.length > 1) queue.push(p + '0', p + '1'); }
+    return { q: `A reader uses a query tree, starting with prefixes 0 and 1 and splitting a prefix p into p0 and p1 after a collision. Tags: <b>${arr.join(', ')}</b>. How many queries does it send in total?`, ans: log.length, abs: 0.5,
+      sol: `${log.join(' · ')} → <b>${log.length} queries</b>. (Slide: 0100, 0111, 1010 → 6.)` };
+  });
+  add('rfid-lm', 'rfid', 'text', 'Decode a load-modulation trace', R => {
+    const bits = Array.from({ length: 8 }, () => R.pick(['0', '1'])).join('');
+    const lv = bits.split('').map(b => b === '1' ? 'high' : 'low').join(', ');
+    return { q: `During an HF tag's reply the reader's coil current is, per bit period: ${lv}. High current represents 1. What bits did the tag send?`, ans: bits,
+      sol: `The tag switches its load; via mutual inductance the reader current is high for 1 and low for 0 → <b>${bits}</b>.` };
+  });
+  add('rfid-cfo', 'rfid', 'num', 'Carrier frequency offset', R => {
+    const ref = 915, off = R.pick([-1, 1]) * R.ri(5, 120);
+    const tag = ref * 1e3 + off;
+    return { q: `A reader's reference frequency is ${ref}.000 MHz. A toll tag's carrier sits at ${f(tag / 1e3, 6)} MHz. What is its CFO in kHz?`, ans: off, unit: 'kHz', abs: 0.5,
+      sol: `CFO = f_tag − f_reader = ${f(tag / 1e3, 6)} − ${ref} MHz = <b>${off} kHz</b>. Each tag's slightly different CFO gives it its own FFT peak.` };
+  });
+  add('rfid-concepts', 'rfid', 'mcq', 'RFID concepts (L18)', R => R.pick([
+    { q: 'Which tag type uses a battery for its circuitry but still replies by backscatter?', choices: ['Semi-passive', 'Passive', 'Active', 'Load-modulated LF'], correct: 0, sol: 'Semi-passive (battery-assisted). Active tags transmit their own signal.' },
+    { q: 'LF and HF RFID tags reply by…', choices: ['load modulation through mutual inductance', 'far-field backscatter', 'transmitting with their own oscillator', 'slotted ALOHA in the PHY'], correct: 0, sol: 'Switching loads changes the reader coil current.' },
+    { q: 'Why can a UHF passive tag be read from a few metres but an HF tag only from a few cm?', choices: ['UHF uses radiated far-field waves; HF uses near-field magnetic coupling', 'UHF tags have batteries', 'HF uses higher frequency', 'HF tags use backscatter'], correct: 0, sol: 'Range depends on how the reader powers the tag.' },
+    { q: 'Why does the UHF reader keep sending a continuous wave during the tag reply?', choices: ['The tag can only reflect it, and needs it for power', 'To jam other readers', 'To send the next query', 'To synchronise the tag oscillator'], correct: 0, sol: 'Backscatter = modulated reflection of the reader\'s CW.' },
+    { q: 'In EPC Gen2, Query with Q = 3 sets the number of slots to…', choices: ['8', '3', '6', '9'], correct: 0, sol: 'K = 2^Q = 8.' },
+    { q: 'What does a Gen2 tag send first in its slot?', choices: ['RN16, a random 16-bit number', 'Its full EPC', 'A NAK', 'QueryRep'], correct: 0, sol: 'RN16 → reader ACKs it → tag sends PC/XPC + EPC + CRC.' },
+    { q: 'If the reader allocates far more slots than tags…', choices: ['most slots are empty', 'collisions increase', 'efficiency reaches 100%', 'tags send their EPC twice'], correct: 0, sol: 'Too many slots → empty; too few → collisions.' },
+    { q: 'As the number of tags grows with K = N, slot efficiency approaches…', choices: ['1/e ≈ 36.8% from above', '50% from below', '100%', '0'], correct: 0, sol: 'E = (1 − 1/N)^(N−1) → 1/e.' },
+    { q: 'In the battery-free light sensor, brighter light…', choices: ['lowers the photoresistor\'s resistance, changing the backscatter', 'charges a battery', 'increases the tag\'s transmit power', 'changes the RN16'], correct: 0, sol: 'The reader infers light from the change in the returned signal.' },
+    { q: 'Caraoke counts cars by…', choices: ['counting distinct CFO peaks in the FFT of overlapping replies', 'decoding every toll tag ID', 'running slotted ALOHA on E-ZPass', 'a camera at the intersection'], correct: 0, sol: 'Each tag\'s carrier gives one peak; close CFOs can merge.' },
+    { q: 'Why do E-ZPass replies collide at a Caraoke roadside reader?', choices: ['Its beam covers many cars and every tag replies immediately', 'E-ZPass uses query trees', 'The tags are passive', 'RN16 values repeat'], correct: 0, sol: 'Toll booths use a narrow one-lane beam; roadside readers do not.' },
+    { q: 'Caraoke may undercount when…', choices: ['two tags have nearly the same carrier frequency', 'tags are active', 'the reader is on a pole', 'cars are parked'], correct: 0, sol: 'Their peaks merge into one.' },
+  ]));
+  add('rfid-open', 'rfid', 'open', 'RFID design questions', R => R.pick([
+    { q: 'Compare passive LF/HF and passive UHF RFID: how the tag is powered, how it replies, and what limits read range.', sol: 'LF/HF: reader coil AC → magnetic field → induced voltage in the tag coil (near-field). Reply by load modulation: switching loads changes the reader coil current via mutual inductance. Range a few cm, limited by coil alignment and the fast-decaying field. UHF: radiated far-field wave powers the tag via its antenna\'s harvester; reply by backscatter, switching the antenna load between two reflection states while the reader sends CW. Range a few metres.' },
+    { q: 'Derive the slot count that maximises EPC Gen2 slot efficiency and the resulting efficiency for large N. Why can\'t a real reader always use it?', sol: 'p = 1/K. E = Np(1−p)^(N−1). dE/dp = N(1−p)^(N−2)(1−Np) = 0 → p = 1/N → K = N. E = (1−1/N)^(N−1) → 1/e ≈ 36.8%. Real readers don\'t know N exactly and Gen2 only allows K = 2^Q, so they pick a power of two near the estimate (and adapt between rounds).' },
+    { q: 'Explain how Caraoke counts vehicles from overlapping toll-tag replies without decoding them, and one limitation.', sol: 'Each active E-ZPass tag replies on its own oscillator-generated carrier with on-off keying; replies overlap because the roadside reader covers many cars and tags reply immediately. Overlapping bits are unreadable, but an FFT shows one main peak per tag at its CFO (tag − reader frequency), so counting distinct peaks estimates the number of tags. Limitation: tags with nearly equal CFOs merge into one peak (undercount); only cars with compatible tags are counted.' },
+  ]));
+
+  // ================= CLOUD & ON-DEVICE AI (L19–L20) =================
+  add('ai-datarate', 'ai', 'num', 'Raw sensor data rate', R => {
+    const fs = R.pick([50, 100, 200, 400]), ax = R.pick([1, 3, 6]), B = R.pick([1, 2, 4]), n = R.pick([1, 100, 1000, 5000]);
+    const r = fs * ax * B * n / 1000;
+    return { q: `${n === 1 ? 'A wearable' : `<b>${n}</b> wearables each`} sample${n === 1 ? 's' : ''} a motion sensor at <b>${fs} samples/s</b> with <b>${ax}</b> axis value(s) per sample, <b>${B} B</b> per value. What total raw data rate is produced?`, ans: r, unit: 'kB/s',
+      sol: `Per device: ${fs} × ${ax} × ${B} B = ${fs * ax * B} B/s. × ${n} = ${fs * ax * B * n} B/s = <b>${f(r, 4)} kB/s</b>. (Slide: 100 × 3 × 2 = 600 B/s; 1,000 devices → 600 kB/s.)` };
+  });
+  add('ai-layer-ops', 'ai', 'num', 'Operations in a dense layer', R => {
+    const T = R.pick([0.25, 0.5, 1]), fs = R.pick([50, 100]), ax = 3, out = R.pick([16, 32, 64, 128]);
+    const inp = T * fs * ax, ops = inp * out;
+    return { q: `A gesture model takes a <b>${T} s</b> window at <b>${fs} Hz</b> of 3-axis acceleration, flattened into one input vector. Its first dense layer has <b>${out}</b> outputs. How many multiply–accumulate operations does that layer need per window?`, ans: ops,
+      sol: `Input length = ${T} × ${fs} × 3 = ${inp}. Weights = ${out} × ${inp}. Operations = <b>${ops}</b>. (Slide: 64 × 150 = 9,600.)` };
+  });
+  add('ai-battery', 'ai', 'num', 'Battery life from average power', R => {
+    const V = R.pick([3.0, 3.7, 3.8]), mAh = R.pick([110, 170, 180, 220, 300]), A = R.pick([10, 20, 30, 50]), d = R.pick([0.5, 1, 2, 5]), S = R.pick([0.1, 0.2, 0.5]);
+    const Wh = V * mAh / 1000, P = d / 100 * A + (1 - d / 100) * S, days = Wh / (P / 1000) / 24;
+    return { q: `A wearable has a <b>${V} V, ${mAh} mAh</b> battery. It draws <b>${A} mW</b> while sensing/inferring/transmitting for <b>${d}%</b> of the time and <b>${S} mW</b> the rest of the time. Roughly how many days does it last per charge?`, ans: days, unit: 'days',
+      sol: `Energy = ${V} × ${mAh / 1000} Ah = ${f(Wh, 4)} Wh. Average power = ${d / 100} × ${A} + ${f(1 - d / 100, 4)} × ${S} = ${f(P, 4)} mW. Time = ${f(Wh, 4)} / ${f(P / 1000, 6)} W = ${f(Wh / (P / 1000), 4)} h = <b>${f(days, 3)} days</b>.` };
+  });
+  add('ai-int8-code', 'ai', 'num', 'int8 code for a weight', R => {
+    const a = R.pick([0.635, 1.27, 2.54, 0.254]), sc = a / 127;
+    const w = +(R.ri(-120, 120) * sc + R.pick([-0.4, -0.3, 0.2, 0.3, 0.45]) * sc).toFixed(4);
+    const code = Math.max(-127, Math.min(127, Math.round(w / sc)));
+    return { q: `Symmetric int8 quantization maps [−a, a] onto codes −127…127 with zero point 0. The largest |weight| in the layer is <b>a = ${a}</b>. What integer code stores the weight <b>${w}</b>?`, ans: code, abs: 0.5,
+      sol: `Scale = a/127 = ${a}/127 = ${f(sc, 5)}. w/scale = ${w}/${f(sc, 5)} = ${f(w / sc, 3)} → round → <b>${code}</b>. Represented value ${code} × ${f(sc, 5)} = ${f(code * sc, 5)}, error ${f(Math.abs(w - code * sc), 5)}.` };
+  });
+  add('ai-int8-error', 'ai', 'num', 'Quantization error', R => {
+    const sc = R.pick([0.01, 0.02, 0.005, 0.05]), w = +(R.ri(3, 90) * sc + R.pick([0.13, 0.27, 0.36, 0.42, 0.61, 0.74]) * sc).toFixed(5);
+    const code = Math.round(w / sc), err = Math.abs(w - code * sc);
+    return { q: `int8 quantization with <b>scale ${sc}</b> and zero point 0. What is the absolute error when the FP32 weight <b>${w}</b> is stored and dequantized?`, ans: err, tol: 0.01, abs: 1e-7,
+      sol: `${w} ÷ ${sc} = ${f(w / sc, 4)} → code ${code} → ${code} × ${sc} = ${f(code * sc, 5)}. Error = |${w} − ${f(code * sc, 5)}| = <b>${f(err, 5)}</b> (never more than scale/2 = ${sc / 2}). Slide: 0.063 → 6 → 0.060, error 0.003.` };
+  });
+  add('ai-model-size', 'ai', 'num', 'Model size after quantization', R => {
+    const n = R.pick([50, 100, 250, 400, 1000]) * 1000, b = R.pick([8, 4, 16]);
+    const kb = n * b / 8 / 1000;
+    return { q: `A model has <b>${n.toLocaleString('en-US')}</b> weights stored as FP32. What is the weight storage after quantizing every weight to <b>${b} bits</b>, ignoring scale and metadata? (1 kB = 1000 B)`, ans: kb, unit: 'kB',
+      sol: `FP32 = ${n} × 4 B = ${n * 4 / 1000} kB. ${b}-bit = ${n} × ${b}/8 B = <b>${f(kb, 4)} kB</b> (${32 / b}× smaller). Slide: 100,000 weights → 400 kB vs 100 kB.` };
+  });
+  add('ai-prune', 'ai', 'num', 'Magnitude pruning', R => {
+    const w = Array.from({ length: 8 }, () => +((R.pick([-1, 1])) * R.ri(1, 50) / 100).toFixed(2));
+    const t = R.pick([0.05, 0.1, 0.15, 0.2]);
+    const z = w.filter(x => Math.abs(x) < t).length;
+    return { q: `Weight pruning with rule <b>|w| &lt; ${t} → 0</b> is applied to: ${w.join(', ')}. How many weights become zero?`, ans: z, abs: 0.5,
+      sol: `Weights with |w| < ${t}: ${w.filter(x => Math.abs(x) < t).join(', ') || 'none'} → <b>${z}</b>. The dense array still has 8 positions; sparse storage would keep ${8 - z} values plus their positions.` };
+  });
+  add('ai-struct-prune', 'ai', 'num', 'Structured pruning', R => {
+    const o = R.ri(4, 64), i = R.ri(8, 150), k = R.ri(1, Math.max(1, Math.floor(o / 3)));
+    return { q: `A dense layer has <b>${o}</b> outputs and <b>${i}</b> inputs. Structured pruning removes <b>${k}</b> whole output neuron(s). How many weights remain in this layer?`, ans: (o - k) * i,
+      sol: `Before: ${o} × ${i} = ${o * i}. After: (${o} − ${k}) × ${i} = <b>${(o - k) * i}</b>. The next layer also loses ${k} input column(s). Slide: 3 × 4 = 12 → 2 × 4 = 8.` };
+  });
+  add('ai-window', 'ai', 'num', 'Model input window', R => {
+    const T = R.pick([0.25, 0.5, 0.8, 1, 2]), fs = R.pick([25, 50, 100, 200]);
+    return { q: `A TinyML model expects a <b>${T} s</b> window of 3-axis acceleration resampled to <b>${fs} Hz</b>. How many rows does the input tensor have (it is rows × 3)?`, ans: T * fs,
+      sol: `${T} s × ${fs} samples/s = <b>${T * fs}</b> rows → ${T * fs} × 3 input. Slide: 0.50 s × 100 = 50 → 50 × 3.` };
+  });
+  add('ai-fedavg', 'ai', 'num', 'FedAvg weighted average', R => {
+    const k = R.pick([2, 3]);
+    const cl = Array.from({ length: k }, (_, i) => ({ n: R.pick([10, 20, 30, 40, 50, 60, 80, 100]), w: +(R.ri(-50, 90) / 100).toFixed(2), name: 'ABC'[i] }));
+    const N = cl.reduce((s, c) => s + c.n, 0), avg = cl.reduce((s, c) => s + c.n * c.w, 0) / N;
+    return { q: `Federated averaging. ${cl.map(c => `Client ${c.name} has <b>${c.n}</b> training windows and reports weight <b>${c.w}</b>`).join('; ')}. What is the shared weight after FedAvg?`, ans: avg, abs: 0.002,
+      sol: `n = ${N}. w = ${cl.map(c => `(${c.n}/${N})·${c.w}`).join(' + ')} = <b>${f(avg, 4)}</b>. Clients with more examples contribute more.` };
+  });
+  add('ai-fd-teacher', 'ai', 'num', 'Federated distillation teacher score', R => {
+    const mk = () => { const w = R.ri(55, 90), s = R.ri(0, 100 - w); return [s, w, 100 - w - s]; };
+    const a1 = mk(), a2 = mk(), b = mk();
+    const sa = a1.map((x, j) => (x + a2[j]) / 2), te = sa.map((x, j) => (x + b[j]) / 2);
+    return { q: `Federated distillation, activity <b>Walking</b> (scores in Still, Walking, Running order, %). Watch A has two Walking examples with outputs (${a1.join(', ')}) and (${a2.join(', ')}). Watch B's Walking summary is (${b.join(', ')}). The server averages the two watches' summaries. What <b>Walking</b> score (%) does the teacher target for watch C contain?`, ans: te[1], unit: '%',
+      sol: `A's summary = mean of its examples = (${sa.map(x => f(x, 2)).join(', ')}). Teacher = (A + B)/2 = (${te.map(x => f(x, 2)).join(', ')}). Walking = <b>${f(te[1], 3)}%</b>.` };
+  });
+  add('ai-sl-traffic', 'ai', 'num', 'Split learning traffic per step', R => {
+    const B = R.pick([8, 16, 32, 64]), a = R.pick([32, 64, 128, 256]), q = R.pick([1, 2, 4]);
+    const kb = 2 * B * a * q / 1000;
+    return { q: `Split learning. Each training step uses a minibatch of <b>${B}</b> samples; the cut layer outputs <b>${a}</b> values per sample, each stored in <b>${q} B</b>. The gradient at the cut is the same size as the activations. How much data crosses the link per training step (both directions)? (1 kB = 1000 B)`, ans: kb, unit: 'kB',
+      sol: `Activations up: ${B} × ${a} × ${q} = ${B * a * q} B. Gradients down: the same. Total = <b>${f(kb, 4)} kB</b> per step. SL size is set by activation size × batch size and it is sent every step; FL sends #parameters, usually after several steps.` };
+  });
+  add('ai-concepts', 'ai', 'mcq', 'TinyML concepts (L19)', R => R.pick([
+    { q: 'A smart camera must run video analysis with a model larger than it can hold. Where should inference run?', choices: ['In the cloud: send sensor data and wait for the result', 'On the device', 'On the device with event upload', 'In the BLE controller'], correct: 0, sol: 'Cloud inference fits when the model is larger than the device can run.' },
+    { q: 'A voice control must respond even when offline. Placement?', choices: ['On-device inference', 'Cloud inference', 'Split learning', 'Federated distillation'], correct: 0, sol: 'On-device inference works without connectivity.' },
+    { q: 'The TinyML design target for always-on sensing is about…', choices: ['1 mW average', '1 W average', '100 mW average', '1 µW peak'], correct: 0, sol: 'About 1 mW on average; short active periods can draw tens of mW.' },
+    { q: 'In TinyML, which memory stores the model and firmware?', choices: ['Flash', 'RAM', 'The tensor arena', 'The input tensor'], correct: 0, sol: 'Flash: model + firmware. RAM: current input and intermediate results.' },
+    { q: 'Which compression method trains a small model on a larger model\'s outputs?', choices: ['Knowledge distillation', 'Quantization', 'Weight pruning', 'Structured pruning'], correct: 0, sol: 'A student learns from the teacher\'s soft targets.' },
+    { q: 'Weight pruning sets half the weights to zero. The dense weight array…', choices: ['still has the same number of positions', 'halves in size automatically', 'loses its zero point', 'must be retrained in int4'], correct: 0, sol: 'Zeros still take space; only sparse storage (with recorded positions) and runtime support save memory.' },
+    { q: 'Why might structured pruning suit an MCU better than weight pruning?', choices: ['A smaller dense layer schedules fewer operations on any runtime', 'It needs sparse kernels', 'It increases precision', 'It removes the need for flash'], correct: 0, sol: 'Removing whole neurons gives a genuinely smaller dense layer.' },
+    { q: 'When should you use quantization-aware training?', choices: ['When converting the trained model to int8 hurts detection quality', 'Always before training', 'Only for cloud GPUs', 'When the model is too small'], correct: 0, sol: 'QAT simulates int8 rounding/clipping during training while keeping full-precision updates.' },
+    { q: 'In the adaptive-precision study, which method had the best accuracy-energy balance?', choices: ['Adaptive precision (92.77%, 0.47 mJ)', 'FP32 (93.23%, 1.07 mJ)', 'Uniform INT4 (87.97%, 0.45 mJ)', 'INT8 QAT (92.43%, 0.58 mJ)'], correct: 0, sol: 'Adaptive keeps accuracy close to FP32 with near-INT4 energy.' },
+    { q: 'Which tool converts a trained model to a .tflite file?', choices: ['TensorFlow Lite converter (on the computer)', 'LiteRT for Microcontrollers (on the MCU)', 'The BLE stack', 'The bootloader'], correct: 0, sol: 'Converter on the computer; LiteRT Micro interpreter runs it on the MCU.' },
+    { q: 'Which interpreter step happens once at startup, not per window?', choices: ['Allocate tensor memory', 'Fill the input tensor', 'Invoke the model', 'Read the output tensor'], correct: 0, sol: 'Startup: create interpreter, allocate tensors. Per window: fill input, invoke, read output.' },
+    { q: 'Raising the double-tap threshold from 0.90 to 0.97 will mostly…', choices: ['increase missed taps and reduce false alerts', 'reduce missed taps and false alerts', 'increase false alerts', 'change the model weights'], correct: 0, sol: 'A higher threshold rejects more real taps but fewer false triggers. Tune on validation data.' },
+  ]));
+  add('ai-learning', 'ai', 'mcq', 'Learning across devices (L20)', R => R.pick([
+    { q: 'In federated learning, what do clients upload?', choices: ['Updated model weights', 'Raw sensor recordings', 'Cut-layer activations', 'Per-class score summaries'], correct: 0, sol: 'FL: local training, then weight updates are averaged on the server.' },
+    { q: 'In FedAvg, a client\'s contribution is proportional to…', choices: ['its number of training examples', 'its model accuracy', 'its battery level', 'the number of classes it sees'], correct: 0, sol: 'Weighted by sample count: 20 vs 80 windows → 20% vs 80%.' },
+    { q: 'Why can many local steps per round hurt FL?', choices: ['Updates diverge on non-IID data', 'They increase upload size', 'They require labels on the server', 'They break FedAvg weighting'], correct: 0, sol: 'Fewer rounds, but each client drifts towards its own data mix.' },
+    { q: 'What does a federated distillation device send?', choices: ['Average class scores per true label', 'All model weights', 'Gradients at the cut', 'Encrypted raw examples'], correct: 0, sol: 'Per-activity summaries of output scores; the server combines them into teacher targets.' },
+    { q: 'In the lecture\'s experiment, compared with FL, FD…', choices: ['sent fewer bits but had lower test accuracy', 'sent more bits and had higher accuracy', 'had identical accuracy', 'needed the server to hold labels'], correct: 0, sol: 'FD saves traffic at some cost in accuracy.' },
+    { q: 'In split learning, what does the server send back to the device?', choices: ['The gradient at the cut layer', 'The full model', 'Teacher scores every step', 'Raw labels'], correct: 0, sol: 'Device sends cut activations; server computes loss and returns the gradient at the cut.' },
+    { q: 'Which party needs the activity labels in (basic) split learning?', choices: ['The server', 'Only the device', 'Neither', 'A third party'], correct: 0, sol: 'The server computes the loss on the later layers.' },
+    { q: 'Split learning fits best when…', choices: ['devices cannot train the full model and the link supports frequent exchanges', 'devices can train the full model and links are poor', 'models have different output labels', 'there is no server'], correct: 0, sol: 'SL offloads later layers but exchanges every minibatch.' },
+    { q: 'In parallel split learning with average pooling, a straggler…', choices: ['is skipped and ready devices\' same-label features are averaged', 'stalls every step', 'has its features concatenated as zeros', 'becomes the teacher'], correct: 0, sol: 'Average A and C if B is late. Frequent skips can under-represent B\'s activities.' },
+    { q: 'Gboard\'s 2026 deployment trains on…', choices: ['encrypted examples inside a trusted execution environment', 'local updates only, as before', 'split models with a cut layer', 'public data only'], correct: 0, sol: 'Confidential federated learning: encrypted examples, TEE-isolated training.' },
+    { q: 'What sets the message size in split learning?', choices: ['Activation size and batch size', 'Number of model parameters', 'Number of classes only', 'Battery capacity'], correct: 0, sol: 'FL: #parameters. SL: activation size × batch size.' },
+  ]));
+  add('ai-open', 'ai', 'open', 'Design: on-device AI system', R => R.pick([
+    { q: 'A fleet of 1,000 smartwatches must detect double taps and keep a cloud log of detections. Argue where inference should run, and describe the deployment pipeline from trained model to vibration.', sol: 'Local inference + event upload: raw accelerometer data would be 600 kB/s across the fleet and the watch must respond instantly and offline; send only detections. Pipeline: train (3 classes) → compress (int8/QAT, pruning) → convert to .tflite → embed in firmware and flash → on device: read sensor, form 50 × 3 window (same preprocessing), interpreter (create, allocate, fill, invoke, read) → threshold (e.g. 0.90) → vibrate. Check flash, RAM, operator support, latency budget and average power.' },
+    { q: 'Compare federated learning, federated distillation and split learning for training an activity model across watches. Which would you choose for small MCUs on a slow BLE link, and why?', sol: 'FL sends model weights after several local steps; needs the device to train the full model. FD sends tiny per-class score summaries; least traffic, lower accuracy in the lecture\'s experiment, each device has its own model. SL sends activations + gradients every minibatch; device trains only early layers, but needs frequent exchanges and the server needs labels. On a slow BLE link with small MCUs: FD (or FL with a small model and many local steps) because SL\'s per-step exchanges suit a link that supports frequent traffic. Mention non-IID drift and stragglers.' },
+    { q: 'Explain how a model with 100,000 FP32 weights could be made to fit on a PineTime (512 kB flash, 64 kB RAM), and what you would check after each step.', sol: 'FP32 = 400 kB: too big alongside firmware. int8 quantization → 100 kB (check accuracy; use QAT if it drops). Structured pruning to shrink layers (check accuracy and measured energy). Distillation into a smaller student (check student accuracy, resources). Then check operator support in LiteRT Micro, flash for model + firmware, RAM for input + intermediate tensors, latency vs the 50 ms budget, and average power vs battery life.' },
+  ]));
+
   window.CIOT_QUESTIONS = Q;
 })();

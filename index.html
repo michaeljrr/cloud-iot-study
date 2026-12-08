@@ -36,8 +36,8 @@
 
 <h2>Practise</h2>
 <div class="cards">
-  <a class="card" href="quiz.html"><h3>Question bank</h3><div class="sub">73 question generators: numeric with fresh numbers each time, MCQ, bits/hex, and open questions with worked solutions. Weakest-first ordering.</div></a>
-  <a class="card" href="flashcards.html"><h3>Flashcards</h3><div class="sub">~180 cards in Leitner boxes. Keyboard driven (Space, 1–4).</div></a>
+  <a class="card" href="quiz.html"><h3>Question bank</h3><div class="sub">97 question generators: numeric with fresh numbers each time, MCQ, bits/hex, and open questions with worked solutions. Weakest-first ordering.</div></a>
+  <a class="card" href="flashcards.html"><h3>Flashcards</h3><div class="sub">~255 cards in Leitner boxes. Keyboard driven (Space, 1–4).</div></a>
   <a class="card" href="cheatsheet.html"><h3>Formula sheet</h3><div class="sub">Every formula and slide number on one printable page (3 columns on A4).</div></a>
   <a class="card" href="quiz.html?topic=embedded,sensors"><h3>HW1 warm-up</h3><div class="sub">UART frames, I²C timing, CAN arbitration, gyro bias, the questions behind Homework 1.</div></a>
 </div>
@@ -90,7 +90,9 @@
     uwb: 'First-path correlation, bandwidth, SS/DS-TWR clock errors',
     radar: 'ToF, Doppler, FMCW range–velocity map, resolution, ISAC',
     networking: 'Spectrum, BLE PHY/hopping/ATT/L2CAP, battery, mesh ETX/ETT',
-    extras: 'Serverless, TinyML, LPWAN, MQTT 5, security, Kalman',
+    rfid: 'Load modulation, backscatter, query tree, Gen2 slot efficiency, Caraoke CFO peaks',
+    ai: 'TinyML power budget, int8 quantization, pruning, distillation, FL/FD/SL',
+    extras: 'Serverless, edge, LPWAN, MQTT 5, security, Kalman',
   };
   const box = $('#topic-cards');
   PAGES.filter(p => p.lectures).forEach(p => {
@@ -112,6 +114,8 @@
     ['Radar & ISAC (L14–L15)', 'Range/Doppler/FMCW numbers, resolution, ISAC trade-off.'],
     ['BLE (L16–L17a)', 'Channel/frequency maths, hopping, ATT/L2CAP byte decoding, battery life.'],
     ['Mesh routing (L17b)', 'ETX/ETT, Dijkstra, flooding TTL. Recompute the slide examples by hand.'],
+    ['RFID (L18)', 'Passive vs active, load modulation vs backscatter, query trees, E = N·p(1−p)^(N−1), K = N, 1/e.'],
+    ['Cloud & on-device AI (L19–L20)', 'Battery life, int8 quantization, pruning, distillation. FedAvg, FD teacher scores, FL vs FD vs SL.'],
     ['Mixed practice', 'Question bank on all topics, weakest first. Print the formula sheet.'],
     ['Mock exam', '60–90 min of mixed questions without notes, then review the weak spots.'],
     ['Final review', 'Flashcards (all due), the formula sheet, rest.'],

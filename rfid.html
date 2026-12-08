@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFID · Cloud IoT</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="rfid">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+
+<h1>RFID: tags, multi-tag reading &amp; sensing</h1>
+<p class="lead">L18 IoT Applications: RFID basics, passive operation (load modulation, backscatter), query trees, EPC Gen2 slotted ALOHA and slot efficiency, battery-free light sensing, Caraoke vehicle counting</p>
+<div class="meta-row" data-progress></div>
+<div data-practice="rfid"></div>
+
+<h2>RFID basics</h2>
+<p><b>Radio frequency identification</b>: an RFID <b>reader</b> uses radio signals to read a <b>tag's identifier</b>. The system then uses the identifier to look up an item or check access.</p>
+<p><b>How a passive tag works</b>: the reader's radio signal <b>supplies power</b> to the tag, the tag <b>harvests</b> that energy to power its chip, and the powered chip sends its identifier <b>by changing the returned signal</b>. Passive tags can be made as low-cost adhesive labels.</p>
+
+<h3 class="toc-item">A brief history</h3>
+<div class="table-wrap"><table>
+<tr><th>When</th><th>What</th></tr>
+<tr><td>World War II</td><td>Aircraft <b>IFF</b> (Identification Friend or Foe) transponders receive an interrogation and transmit a reply</td></tr>
+<tr><td>1945</td><td><b>"The Thing"</b> (Great Seal Bug): a Soviet gift to the US ambassador hid a listening device activated by radio waves</td></tr>
+<tr><td>1980s</td><td>Electronic <b>toll transponders</b></td></tr>
+<tr><td>Early 2000s</td><td><b>MIT Auto-ID</b> work on passive RFID to optimise supply chains. 2001 white paper: <i>Towards the 5¢ Tag</i></td></tr>
+</table></div>
+<p>Applications named in the summary: <b>access control</b>, <b>inventory</b> and <b>toll collection</b>.</p>
+
+<h3 class="toc-item">Frequency bands and read range</h3>
+<p>Typical read range depends on <b>how the reader powers the tag</b>.</p>
+<div class="table-wrap"><table>
+<tr><th>Band</th><th>Frequency</th><th>Coupling</th><th>Range</th></tr>
+<tr><td><b>LF</b></td><td>120–150 kHz</td><td>Magnetic (near-field)</td><td>Short: a few cm ("need to tap")</td></tr>
+<tr><td><b>HF</b></td><td>13.56 MHz</td><td>Magnetic (near-field)</td><td>Short: a few cm</td></tr>
+<tr><td><b>UHF</b></td><td>~900 MHz</td><td>Radiated waves (far-field)</td><td>Long: a few m</td></tr>
+</table></div>
+<p>Some systems also use <b>2.4 GHz</b> or <b>UWB</b> (roughly 3–10 GHz).</p>
+<p>The slide asks which bands a <b>student ID card</b>, a <b>tap card</b> and a <b>windscreen toll tag</b> could use. Reasoning from range: the cards must be tapped, so LF or HF. The toll tag is read metres away from a moving car, so UHF or a higher band (E-ZPass itself is a ~915 MHz active tag). <span class="badge-extra">Extra</span> The slide leaves the answer open.</p>
+
+<h3 class="toc-item">Tag power sources</h3>
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Powers the circuitry with</th><th>Replies by</th></tr>
+<tr><td><b>Passive</b> (battery-free)</td><td>Energy harvested from the reader's signal</td><td>Modulating the reader's signal (load modulation / backscatter)</td></tr>
+<tr><td><b>Semi-passive</b> (battery-assisted)</td><td>A battery</td><td>Backscatter</td></tr>
+<tr><td><b>Active</b></td><td>A battery that also powers its own transmitter</td><td>Sending <b>its own radio signal</b></td></tr>
+</table></div>
+<p>The key difference: semi-passive tags still reply by <b>reflecting</b> the reader's signal. Only active tags <b>transmit</b>. The electronic toll tags (E-ZPass) in the Caraoke study are <b>active</b>.</p>
+
+<h2>Passive RFID operation</h2>
+<p>Two physical mechanisms: <b>magnetic coupling (near-field)</b> for LF/HF and <b>radiated RF (far-field)</b> for UHF. In both, <b>the reader powers the tag, and the tag changes the returned signal to send data</b>.</p>
+
+<h3 class="toc-item">LF/HF power transfer</h3>
+<ul>
+<li>Alternating current I₁ in the <b>reader coil</b> creates a changing magnetic field.</li>
+<li>The field <b>induces a voltage</b> in the <b>tag coil</b> (current I₂), and the tag harvests that energy to power its chip.</li>
+<li><b>What limits the read range?</b> Coil <b>misalignment</b> can leave the tag with too little energy to power up, and the magnetic field <b>weakens</b> quickly as the tag moves away.</li>
+</ul>
+
+<h3 class="toc-item">LF/HF replies: load modulation</h3>
+<p>The tag coil also affects the reader coil through <b>mutual inductance</b>. In <b>load modulation</b> the tag <b>switches between two electrical loads</b> to send bits. That changes the <b>reader coil current</b>, and the reader detects the changes and recovers the bits. In the slide example, <b>high current = 1, low current = 0</b>, and the trace reads <b>1 0 1 1 0 1 0 0 0</b>.</p>
+
+<div class="lab" id="lab-lm">
+  <div class="lab-title">Load modulation: bits → reader coil current</div>
+  <div class="controls">
+    <label>Tag bits<input type="text" id="lm-b" value="101101000"></label>
+  </div>
+  <div id="lm-plot"></div>
+  <div class="output" id="lm-out"></div>
+</div>
+
+<h3 class="toc-item">UHF backscatter</h3>
+<p><b>Analogy</b>: a flashlight sends a beam (the reader's RF signal), a mirror reflects it (the tag reflects the reader's signal), and the observer distinguishes <b>two reflected signal levels</b> to recover bits.</p>
+<ul>
+<li>The reader's antenna sends a radio wave that <b>powers</b> the passive tag. The <b>same tag antenna</b> returns a <b>modulated reflection</b> to carry data.</li>
+<li>The reader keeps sending a <b>continuous wave (CW)</b> during the tag's reply. Without it there would be nothing to reflect and no power. The tag varies its reflection, giving <b>two reflected signal levels</b>.</li>
+<li><b>Tag circuit</b>: one antenna supports both energy harvesting and backscatter. The <b>power harvester</b> turns incoming RF into electrical power, and the <b>switch controller</b> changes the antenna load to send bits.</li>
+<li><b>Two reflection states</b>: the switch selects one of two electrical loads at the antenna, and the reader sees a different reflection strength for each state.</li>
+</ul>
+<div class="callout exam"><span class="label">Load modulation vs backscatter</span>
+Both are "change what you present to the reader's field" by switching a load. <b>LF/HF load modulation</b> works through <b>mutual inductance</b>: the reader sees its <b>coil current</b> change. <b>UHF backscatter</b> works in the <b>far field</b>: the reader sees the <b>reflection strength</b> change. Neither tag needs its own transmitter.</div>
+
+<h2>Reading multiple tags</h2>
+<p>Several tags can reply to the same query, and <b>overlapping replies collide</b> and may be impossible to decode. Two approaches:</p>
+<div class="cols-2">
+<div class="card"><h3>Query tree</h3>The reader splits tags by <b>identifier prefix</b>. Slide: query 01 → tags 0100 and 0111 collide. Query 010 → tag 0100 replies. Query 011 → tag 0111 replies.</div>
+<div class="card"><h3>Random access</h3>Tags choose one of several <b>reply slots</b>. Slide: slot 1 tag 0100, slot 2 empty, slot 3 tag 0111, slot 4 empty.</div>
+</div>
+
+<h3 class="toc-item">Query tree</h3>
+<ul>
+<li>The reader queries a <b>prefix</b>, and tags whose ID starts with it reply.</li>
+<li>After a <b>collision</b>, the reader adds <b>one bit</b> to the prefix to split the tags (query p0 and p1).</li>
+<li>Tags that share a <b>long prefix</b> can require several extra queries.</li>
+<li><b>(a) Random binary splitting</b>: instead of using ID bits, colliding tags each choose a random bit to decide their branch.</li>
+<li><b>(b) ID-prefix splitting</b>, slide tree with tags 0100, 0111, 1010: query 0 → collision; 1 → tag 1010; 00 → no reply; 01 → collision; 010 → tag 0100; 011 → tag 0111. That's <b>6 queries</b> to read 3 tags.</li>
+</ul>
+
+<div class="lab" id="lab-qt">
+  <div class="lab-title">Query-tree simulator</div>
+  <div class="controls">
+    <label>Tag IDs (binary, comma-separated)<input type="text" id="qt-ids" value="0100, 0111, 1010" style="min-width:240px"></label>
+  </div>
+  <div class="output" id="qt-out"></div>
+</div>
+
+<h3 class="toc-item">EPC Gen2 random access (slotted ALOHA)</h3>
+<p>A single-tag exchange (adapted from GS1 EPC Gen2 v2.0.1, Fig. 6.18):</p>
+<ol class="steps">
+<li><b>Select</b> (optional), then <b>Query(Q)</b>: sets the slot count for the round, <b>K = 2<sup>Q</sup></b>.</li>
+<li>Each tag picks a <b>random slot</b>. In its slot it replies with a random 16-bit number, <b>RN16</b>.</li>
+<li>The reader <b>ACKs</b> by echoing that short RN16, selecting which tag may send its ID.</li>
+<li>Only the tag whose RN16 matches the ACK sends <b>PC/XPC + EPC + CRC</b> (the Electronic Product Code).</li>
+<li>The reader checks the reply: valid EPC → <b>QueryRep</b> (or another command) advances to the next slot. Invalid EPC → <b>NAK</b>.</li>
+</ol>
+<p>The reader sends a <b>continuous wave (CW)</b> while the tag replies (it is backscatter). T1, T2 and T4 on the figure are protocol timing gaps between commands and replies.</p>
+<p><b>Slots without a valid reply</b>:</p>
+<ul>
+<li><b>Collision</b>: several replies overlap and the RN16 cannot be decoded.</li>
+<li><b>Empty</b>: no tag reply.</li>
+<li>If the ACK carries a <b>different RN16</b>, the tag withholds its EPC.</li>
+<li>The reader sends <b>QueryRep</b> to move on. Unread tags retry in a later round.</li>
+</ul>
+<div class="callout tip">Why reply with a short RN16 first? A collision between two 16-bit numbers wastes far less airtime than a collision between full EPCs, and the ACK echo makes sure exactly one tag sends its long ID.</div>
+
+<h3 class="toc-item">How many slots? Slot efficiency</h3>
+<p>Slot allocation balances <b>collisions</b> (too few slots) against <b>empty slots</b> (too many). Model: <b>N</b> tags and <b>K</b> slots, each tag picks one slot independently and uniformly. <b>Slot efficiency E</b> = the expected fraction of slots with <b>exactly one</b> reply.</p>
+<div class="formula">Step 1  p = 1/K                         (a given tag picks a given slot)
+Step 2  E = N · p · (1 − p)^(N−1)       (exactly one of N tags picks it)
+Step 3  dE/dp = N(1 − p)^(N−2) (1 − Np) = 0   →   p = 1/N,  K = N
+Step 4  E(K = N) = (1 − 1/N)^(N−1)   →   1/e ≈ 0.368 as N → ∞</div>
+<div class="callout exam"><span class="label">Slide example: 4 tags, 4 slots (Q = 2)</span>
+For slot 2, "only tag C replies" = (1/4) × (3/4)³. Any one of the 4 tags could be the one, so <b>E = 4 × (1/4) × (3/4)³ = (3/4)³ ≈ 0.422</b>.<br>
+The illustrated round (A+B collide, C success, empty, D success) had 2 of 4 = <b>50%</b>. The model's 42.2% is the <b>average</b> over many rounds.</div>
+<ul>
+<li>Intuition: once one tag picks a slot, <b>all the other tags must avoid it</b>. N = 2: E = 1/2 = 50%. N = 4: (3/4)³ ≈ 42.2%. E <b>falls toward 36.8% from above</b> as N grows.</li>
+<li>Gen2 only allows <b>powers of two</b> for K, so the reader picks an allowed K near its <b>estimate</b> of the tag count.</li>
+</ul>
+
+<div class="lab" id="lab-se">
+  <div class="lab-title">Slot efficiency and a simulated round</div>
+  <div class="controls">
+    <label>Tags N<input type="number" id="se-n" value="4" min="1"></label>
+    <label>Q (K = 2^Q)<input type="number" id="se-q" value="2" min="0" max="10"></label>
+    <label>Round seed<input type="number" id="se-s" value="1"></label>
+  </div>
+  <div id="se-plot"></div>
+  <div class="output" id="se-out"></div>
+</div>
+
+<h2>RFID sensing applications</h2>
+<div class="cols-2">
+<div class="card"><h3>Passive tag as a light sensor</h3>The reader supplies energy to a battery-free tag, and <b>light changes the signal the tag reflects</b>.</div>
+<div class="card"><h3>Active toll tags for vehicle counting</h3>Toll tags use batteries to transmit their own replies, and a roadside reader <b>estimates how many tagged vehicles</b> are within range.</div>
+</div>
+
+<h3 class="toc-item">Battery-free light sensing</h3>
+<p>The reader's signal powers the tag. A <b>photoresistor</b> is part of the tag's load: <b>brighter light lowers its resistance</b>, which changes the backscatter. The reader estimates light intensity from the change in the returned signal. The sensor needs no battery and no ADC: the measurement rides on the reflection itself.</p>
+
+<h3 class="toc-item">Smart city services</h3>
+<p>These services usually need <b>different roadside sensors</b>: <b>traffic management</b> (vehicle count at an intersection, e.g. a camera counting vehicles that cross a reference line), <b>red-light detection</b> (vehicles crossing on red) and <b>smart parking</b> (an occupancy sensor in each bay reports whether it is free).</p>
+
+<h3 class="toc-item">Caraoke: reusing toll tags</h3>
+<ul>
+<li><b>E-ZPass</b> toll tags are <b>active</b>. An <b>oscillator</b> generates each tag's carrier, and when queried the tag transmits on its own carrier.</li>
+<li><b>Idea</b>: roadside readers query the transponders already in vehicles. One reader network can <b>count traffic</b> and help <b>locate parked cars</b>.</li>
+<li><b>Why replies collide</b>: toll readers normally use a <b>narrow beam covering one lane</b>, so only one tag hears the query. A roadside reader covers many cars, and <b>each tag replies as soon as it hears the query</b>, so there's no slotting.</li>
+<li>The reader receives overlapping replies as <b>one waveform</b>. Each tag sends on-off keying (<b>carrier on = 1, off = 0</b>), and overlapping replies <b>add together</b>, hiding each tag's bits.</li>
+</ul>
+<h3 class="toc-item">Counting from frequency peaks</h3>
+<ul>
+<li>Can the reader count transponders <b>without decoding their IDs</b>? Yes, by looking at the <b>physical layer</b>.</li>
+<li>Small oscillator differences shift each tag's carrier: <b>carrier frequency offset, CFO = tag frequency − reader reference frequency</b>.</li>
+<li>A <b>fast Fourier transform (FFT)</b> shows signal strength at each frequency. One tag's reply → <b>one main peak</b>.</li>
+<li><b>Count the distinct peaks</b> to estimate how many tags replied. In the measured example, <b>five tags → five peaks</b>.</li>
+<li>Limitation: tags with <b>nearly the same carrier frequency can appear as one peak</b>, so the count is an estimate (an undercount).</li>
+</ul>
+
+<div class="lab" id="lab-cfo">
+  <div class="lab-title">Counting tags from spectrum peaks</div>
+  <div class="controls">
+    <label>Tags replying<input type="number" id="cf-n" value="5" min="1" max="20"></label>
+    <label>CFO spread (± kHz)<input type="number" id="cf-s" value="40"></label>
+    <label>FFT resolution (kHz)<input type="number" id="cf-r" value="2" step="0.5"></label>
+    <label>Seed<input type="number" id="cf-seed" value="3"></label>
+  </div>
+  <div id="cf-plot"></div>
+  <div class="output" id="cf-out"></div>
+</div>
+
+<h3 class="toc-item">Caraoke field evaluation</h3>
+<ul>
+<li>Deployed on <b>four streets at MIT</b>, with readers on <b>12.5-ft poles (about 3.8 m)</b>. Cars carried standard E-ZPass transponders.</li>
+<li>At one intersection the count tracked tagged vehicles <b>queuing on red</b> and <b>clearing on green</b>.</li>
+<li>It counts only vehicles with <b>compatible toll tags</b>.</li>
+</ul>
+
+<div class="extra-block">
+<b>Extra knowledge</b> <span class="badge-extra">Extra</span>
+<ul>
+<li><b>NFC</b> is a 13.56 MHz HF RFID technology (ISO 14443 / 15693) used by phones for payments and transit cards.</li>
+<li><b>Why near-field range is so short</b>: the magnetic field of a small loop falls off roughly as 1/d³, and harvested power as ~1/d⁶. UHF far-field power falls as 1/d² on the way to the tag, and backscatter power as ~1/d⁴ round trip.</li>
+<li><b>Q algorithm</b>: real Gen2 readers adapt Q during a round, raising it after collisions and lowering it after empty slots, because N is not known in advance.</li>
+<li><b>Framed slotted ALOHA throughput</b>: the 1/e ≈ 36.8% limit matches the classic slotted-ALOHA maximum.</li>
+<li>Caraoke (SIGCOMM 2015) also used the reply phase across antennas to estimate angle and speed, not just count.</li>
+</ul>
+</div>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/labs/rfid.js"></script>
+</body>
+</html>

@@ -14,6 +14,8 @@
     { id: 'uwb', file: 'uwb.html', title: 'UWB ranging', short: 'UWB', lectures: 'L13' },
     { id: 'radar', file: 'radar.html', title: 'Radar & ISAC', short: 'Radar/ISAC', lectures: 'L14–L15' },
     { id: 'networking', file: 'networking.html', title: 'BLE & mesh networking', short: 'BLE/Mesh', lectures: 'L16–L17' },
+    { id: 'rfid', file: 'rfid.html', title: 'RFID & sensing applications', short: 'RFID', lectures: 'L18' },
+    { id: 'ai', file: 'ai.html', title: 'Cloud & on-device AI', short: 'AI', lectures: 'L19–L20' },
     { id: 'extras', file: 'extras.html', title: 'Extra topics', short: 'Extras', lectures: 'Beyond slides' },
     { id: 'flashcards', file: 'flashcards.html', title: 'Flashcards', short: 'Flashcards' },
     { id: 'quiz', file: 'quiz.html', title: 'Question bank', short: 'Questions' },
