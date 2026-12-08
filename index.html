@@ -42,8 +42,9 @@
   <a class="card" href="quiz.html?topic=embedded,sensors"><h3>HW1 warm-up</h3><div class="sub">UART frames, I²C timing, CAN arbitration, gyro bias, the questions behind Homework 1.</div></a>
 </div>
 
-<h2>Suggested plan to the exam</h2>
-<p class="small muted">A two-week loop: learn a topic with its labs, drill its questions, and do flashcards every day. Adjust freely. The highlighted row is today.</p>
+<h2>Five-day plan to the exam</h2>
+<p class="small muted">Five days of 3–4 hours, then a light Sunday. The highlighted row is today.</p>
+<div class="callout tip"><span class="label">Every day</span> Read the topic pages and play with the labs. Redo the slide examples by hand without looking. Answer about 15 questions per topic (Practise questions button at the top of each page). Finish with all due flashcards. The labs reproduce the slide answers, so use them to check your hand calculations, not to replace them.</div>
 <div class="table-wrap"><table class="plan" id="plan"></table></div>
 
 <h2>How to use this site</h2>
@@ -102,35 +103,29 @@
       h('div', { class: 'row' }, h('span', { class: 'chip' }, p.lectures), prog[p.id] ? h('span', { class: 'done' }, '✓ revised') : h('span', { class: 'small muted' }, 'not yet'))));
   });
 
-  // study plan: from today (or 1 Dec) to the exam
+  // study plan: fixed five-day run-up to the exam
+  const L = (f, t) => `<a href="${f}">${t}</a>`;
   const plan = [
-    ['Embedded I/O (L2–L3)', 'Redo HW1 in the labs: UART frame, I²C 0.99 ms, daisy chain, CAN.'],
-    ['Sensors + Framework (L4–L5)', 'Gyro drift, complementary filter. Sort the IoT Lens layers and pillars.'],
-    ['MQTT & CoAP (L6)', 'QoS simulator with faults, wildcard matcher, CoAP header decoding. Optional: labs/mqtt-coap.'],
-    ['Docker (L7–L10)', 'Build cache, OOM predictor, CPU shares. Optional: labs/docker-basics.'],
-    ['Kubernetes (Dell)', 'Rolling-update maths, quotas, troubleshooting. Optional: labs/kubernetes on k3d.'],
-    ['Localisation (L11–L12)', 'RSSI, TDoA, AoA, the LS/WLS playground, particle filter.'],
-    ['UWB (L13)', 'Cross-correlation, SS vs DS-TWR with clock drift.'],
-    ['Radar & ISAC (L14–L15)', 'Range/Doppler/FMCW numbers, resolution, ISAC trade-off.'],
-    ['BLE (L16–L17a)', 'Channel/frequency maths, hopping, ATT/L2CAP byte decoding, battery life.'],
-    ['Mesh routing (L17b)', 'ETX/ETT, Dijkstra, flooding TTL. Recompute the slide examples by hand.'],
-    ['RFID (L18)', 'Passive vs active, load modulation vs backscatter, query trees, E = N·p(1−p)^(N−1), K = N, 1/e.'],
-    ['Cloud & on-device AI (L19–L20)', 'Battery life, int8 quantization, pruning, distillation. FedAvg, FD teacher scores, FL vs FD vs SL.'],
-    ['Mixed practice', 'Question bank on all topics, weakest first. Print the formula sheet.'],
-    ['Mock exam', '60–90 min of mixed questions without notes, then review the weak spots.'],
-    ['Final review', 'Flashcards (all due), the formula sheet, rest.'],
+    ['2026-12-08', 'L1–L6', `${L('framework.html', 'Framework')}, ${L('embedded.html', 'Embedded')}, ${L('sensors.html', 'Sensors')}, ${L('protocols.html', 'MQTT/CoAP')}`,
+      'UART frame + parity, I²C time (0.99 ms), SPI modes, daisy chain, CAN arbitration, gyro drift, complementary filter, MQTT QoS 0/1/2 flows, CoAP header bytes, IoT Lens layers and pillars.'],
+    ['2026-12-09', 'L7–L10 + Dell guide', `${L('containers.html', 'Docker')}, ${L('kubernetes.html', 'Kubernetes')}`,
+      'Image layers and copy-on-write, build cache order, container states, cgroups vs namespaces, OOM kills, CPU shares. Kubernetes components, rolling update and canary numbers, Services, PV/PVC, quotas, debugging CrashLoopBackOff.'],
+    ['2026-12-10', 'L11–L15', `${L('localisation.html', 'Localisation')}, ${L('uwb.html', 'UWB')}, ${L('radar.html', 'Radar/ISAC')}`,
+      'RSSI → distance, TDoA, AoA, least squares. First-path detection, SS- vs DS-TWR (7.62 / 10.24 / 10.00 ns, k̂ = 1.05). Radar ToF, Doppler, FMCW range and velocity, resolution, ISAC trade-off. <b>Heaviest maths day: start early.</b>'],
+    ['2026-12-11', 'L16–L20', `${L('networking.html', 'BLE/Mesh')}, ${L('rfid.html', 'RFID')}, ${L('ai.html', 'AI')}`,
+      'BLE channel → frequency, ATT/L2CAP byte decoding, ETX/ETT, Dijkstra. RFID query tree, E = N·p(1−p)^(N−1) → 1/e. Battery life, int8 quantization, pruning, FedAvg, FD teacher scores, FL vs FD vs SL.'],
+    ['2026-12-12', 'All', `Mock exam + weak spots`,
+      `Morning: 75 min of mixed questions without notes (${L('quiz.html', 'question bank')}, all topics, weakest first). Afternoon: redo the labs for your 2–3 lowest-accuracy topics. Print the ${L('cheatsheet.html', 'formula sheet')} and fill gaps from memory.`],
+    ['2026-12-13', 'All', 'Light review', `All due ${L('flashcards.html', 'flashcards')}, one read of the formula sheet, then rest.`],
   ];
-  const start = new Date(Math.max(new Date(now.toDateString()), new Date('2026-12-01T00:00:00+08:00')));
-  const nDays = Math.max(1, Math.round((new Date(EXAM.toDateString()) - start) / 86400000));
-  const rows = [];
-  for (let i = 0; i < nDays; i++) {
-    const d = new Date(start.getTime() + i * 86400000);
-    const p = i === nDays - 1 ? plan[plan.length - 1] : plan[Math.min(plan.length - 2, Math.floor(i * (plan.length - 1) / Math.max(1, nDays - 1)))];
+  const rows = plan.map(([iso, lec, focus, todo]) => {
+    const d = new Date(iso + 'T00:00:00+08:00');
     const isToday = d.toDateString() === now.toDateString();
-    rows.push(`<tr class="${isToday ? 'today' : ''}"><td>${d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' })}</td><td><b>${p[0]}</b></td><td>${p[1]} + 10 min flashcards.</td></tr>`);
-  }
+    const past = d < new Date(now.toDateString());
+    return `<tr class="${isToday ? 'today' : ''}"${past ? ' style="opacity:.55"' : ''}><td>${d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' })}</td><td><b>${focus}</b><div class="small muted">${lec}</div></td><td>${todo}</td></tr>`;
+  });
   rows.push(`<tr><td>Mon 14 Dec</td><td><b>Final exam</b></td><td>In class, 15%. Good luck!</td></tr>`);
-  $('#plan').innerHTML = `<tr><th>Day</th><th>Focus</th><th>Do</th></tr>${rows.join('')}`;
+  $('#plan').innerHTML = `<tr><th>Day</th><th>Focus</th><th>Be able to work out by hand</th></tr>${rows.join('')}`;
 })();
 </script>
 </body>
