@@ -268,53 +268,213 @@
     return stops[i].map((c, k) => Math.round(c + f * (stops[i + 1][k] - c)));
   }
 
-  // ---------- page chrome ----------
+  // ---------- page chrome: sidebar, search header, breadcrumb, TOC ----------
+  const EXAM_DATE = new Date('2026-12-14T00:00:00+08:00');
+  const slugify = (t, i) => (t || 's').replace(/Extra$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sec' + i;
+  const GROUPS = [
+    { name: null, ids: ['home'] },
+    { name: 'Topics', ids: PAGES.filter(p => p.lectures && p.id !== 'extras').map(p => p.id) },
+    { name: 'Practice', ids: ['quiz', 'flashcards', 'cheatsheet'] },
+    { name: 'Beyond the slides', ids: ['extras'] },
+  ];
+  const groupOf = id => (GROUPS.find(g => g.ids.includes(id)) || {}).name;
+  const ICON = {
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.6" y2="16.6"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+    auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+  };
+  function themeLabel(t) { return t === 'dark' ? 'Dark' : t === 'light' ? 'Light' : 'Auto'; }
+  function themeIcon(t) { return t === 'dark' ? ICON.moon : t === 'light' ? ICON.sun : ICON.auto; }
+
   function buildChrome() {
     const pageId = document.body.dataset.page || 'home';
-    const header = h('header', { class: 'site-header' });
-    const bar = h('div', { class: 'bar' });
-    const nav = h('nav', { class: 'site-nav', 'aria-label': 'Topics' });
-    for (const p of PAGES) nav.append(h('a', { href: p.file, class: p.id === pageId ? 'active' : null, title: p.lectures ? `${p.title} (${p.lectures})` : p.title }, p.short));
-    const toggle = h('button', { class: 'icon-btn nav-toggle', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') }, '☰');
-    const theme = h('button', { class: 'icon-btn', title: 'Toggle theme', onclick: () => {
-      const cur = store.get('theme', 'auto');
-      const next = cur === 'auto' ? 'dark' : cur === 'dark' ? 'light' : 'auto';
-      store.set('theme', next); applyTheme(next); theme.textContent = themeLabel(next);
-      document.dispatchEvent(new Event('themechange'));
-    } }, themeLabel(store.get('theme', 'auto')));
-    bar.append(h('a', { class: 'brand', href: 'index.html' }, '50.046 ', h('span', null, 'Cloud IoT'), ' revision'), toggle, h('div', { class: 'spacer' }), nav, theme);
-    header.append(bar);
-    document.body.prepend(header);
-    document.body.append(h('footer', { class: 'site-footer' },
-      'Built for revising 50.046 Cloud Computing & IoT. ',
-      h('span', { class: 'badge-extra' }, 'Extra'), ' marks material that goes beyond the course slides.'));
+    const page = PAGES.find(p => p.id === pageId) || PAGES[0];
+    const content = $('.content');
 
-    // auto TOC
+    // section ids (shared with the TOC, sidebar sub-list and search index)
+    const heads = content ? $$('h2, h3.toc-item', content) : [];
+    heads.forEach((hd, i) => { if (!hd.id) hd.id = slugify(hd.textContent, i); });
+    const headText = hd => hd.textContent.replace(/Extra$/i, '').trim();
+
+    // ----- sidebar -----
+    const prog = store.get('progress', {});
+    const side = h('aside', { class: 'side-bar' });
+    const menu = h('button', { class: 'menu-btn', 'aria-label': 'Menu', onclick: () => side.classList.toggle('open') }, '☰');
+    side.append(h('div', { style: 'display:flex;align-items:center' },
+      h('a', { class: 'site-title', href: 'index.html' }, h('span', { class: 'site-logo' }, '046'), h('span', null, '50.046 Cloud IoT', h('small', null, 'Revision site'))), menu));
+    const scroll = h('nav', { class: 'nav-scroll', 'aria-label': 'Site' });
+    for (const g of GROUPS) {
+      const grp = h('div', { class: 'nav-group' });
+      if (g.name) grp.append(h('div', { class: 'nav-group-title' }, g.name));
+      const ul = h('ul', { class: 'nav-list' });
+      for (const id of g.ids) {
+        const p = PAGES.find(x => x.id === id); if (!p) continue;
+        const isCur = id === pageId;
+        const li = h('li', { class: isCur ? 'open' : null });
+        li.append(h('a', { class: 'nav-link' + (isCur ? ' active' : ''), href: p.file, title: p.lectures ? `${p.title} (${p.lectures})` : p.title },
+          h('span', null, id === 'home' ? 'Home' : p.title), prog[id] ? h('span', { class: 'done-dot', title: 'Marked revised' }) : null,
+          p.lectures && id !== 'extras' ? h('span', { class: 'lec' }, p.lectures) : null));
+        const subs = isCur ? heads.filter(x => x.tagName === 'H2') : [];
+        if (subs.length) {
+          const exp = h('button', { class: 'nav-expander', 'aria-label': 'Toggle sections', html: ICON.chev });
+          exp.onclick = e => { e.preventDefault(); li.classList.toggle('open'); };
+          const sub = h('ul', { class: 'nav-sub' });
+          subs.forEach(hd => sub.append(h('li', null, h('a', { href: '#' + hd.id, 'data-target': hd.id, onclick: () => side.classList.remove('open') }, headText(hd)))));
+          li.prepend(exp); li.append(sub);
+        }
+        ul.append(li);
+      }
+      grp.append(ul); scroll.append(grp);
+    }
+    side.append(scroll);
+    const days = Math.round((EXAM_DATE - new Date(new Date().toDateString())) / 86400000);
+    side.append(h('div', { class: 'side-foot', html: days > 0 ? `Final exam <b>Mon 14 Dec</b> · <b>${days}</b> day${days === 1 ? '' : 's'} left` : 'Final exam was on Mon 14 Dec 2026' }));
+
+    // ----- main wrapper + header -----
+    const wrap = h('div', { class: 'main' });
+    const header = h('header', { class: 'main-header' });
+    const search = h('div', { class: 'search' });
+    const input = h('input', { class: 'search-input', type: 'search', placeholder: 'Search 50.046 revision', 'aria-label': 'Search the site', autocomplete: 'off' });
+    const results = h('div', { class: 'search-results', role: 'listbox' });
+    search.append(h('span', { class: 'search-icon', html: ICON.search }), input, h('span', { class: 'search-kbd' }, h('kbd', null, '/')), results);
+    const cur = store.get('theme', 'auto');
+    const theme = h('button', { class: 'icon-btn', title: 'Theme: auto → dark → light', html: `${themeIcon(cur)}<span>${themeLabel(cur)}</span>` });
+    theme.onclick = () => {
+      const c = store.get('theme', 'auto'), next = c === 'auto' ? 'dark' : c === 'dark' ? 'light' : 'auto';
+      store.set('theme', next); applyTheme(next); theme.innerHTML = `${themeIcon(next)}<span>${themeLabel(next)}</span>`;
+      document.dispatchEvent(new Event('themechange'));
+    };
+    header.append(search, h('div', { class: 'header-right' },
+      h('a', { class: 'header-link', href: 'quiz.html' }, 'Questions'), h('a', { class: 'header-link', href: 'flashcards.html' }, 'Flashcards'), theme));
+    const main = $('main');
+    document.body.prepend(side, wrap);
+    wrap.append(header);
+    if (main) wrap.append(main);
+    document.body.append(h('footer', { class: 'site-footer' },
+      'Built for revising 50.046 Cloud Computing & IoT (SUTD, Term 7 2026). ',
+      h('span', { class: 'badge-extra' }, 'Extra'), ' marks material that goes beyond the course slides.'));
+    const top = h('button', { class: 'back-top', 'aria-label': 'Back to top', html: ICON.up, onclick: () => window.scrollTo({ top: 0 }) });
+    document.body.append(top);
+
+    // ----- breadcrumb -----
+    const grpName = groupOf(pageId);
+    if (content && grpName) {
+      content.prepend(h('nav', { class: 'breadcrumb', 'aria-label': 'Breadcrumb' }, h('a', { href: 'index.html' }, 'Home'), h('span', null, '/'), grpName, h('span', null, '/'), page.title));
+    }
+
+    // ----- right-hand TOC with scroll-spy -----
     const toc = $('.toc');
     if (toc) {
-      toc.append(h('h4', null, 'On this page'));
-      $$('.content h2, .content h3.toc-item').forEach((hd, i) => {
-        if (!hd.id) hd.id = (hd.textContent || 's').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sec' + i;
-        toc.append(h('a', { href: '#' + hd.id, class: hd.tagName === 'H3' ? 'sub' : null }, hd.textContent.replace(/Extra$/i, '').trim()));
-      });
+      if (heads.length) {
+        toc.append(h('h4', null, 'On this page'));
+        heads.forEach(hd => toc.append(h('a', { href: '#' + hd.id, 'data-target': hd.id, class: hd.tagName === 'H3' ? 'sub' : null }, headText(hd))));
+      }
     }
-    // progress checkbox for topic pages
+    const spyLinks = $$('[data-target]');
+    let ticking = false;
+    function spy() {
+      ticking = false;
+      top.classList.toggle('show', window.scrollY > 600);
+      if (!heads.length) return;
+      const y = window.scrollY + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 60) + 30;
+      let curId = heads[0].id, curH2 = null;
+      for (const hd of heads) { if (hd.getBoundingClientRect().top + window.scrollY <= y) { curId = hd.id; if (hd.tagName === 'H2') curH2 = hd.id; } else break; }
+      spyLinks.forEach(a => { const t = a.dataset.target; a.classList.toggle('current', a.closest('.nav-sub') ? t === curH2 : t === curId); });
+    }
+    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+    spy();
+
+    // ----- progress checkbox for topic pages -----
     const slot = $('[data-progress]');
     if (slot && TOPIC_IDS.includes(pageId)) {
-      const prog = store.get('progress', {});
       const cb = h('input', { type: 'checkbox' });
       cb.checked = !!prog[pageId];
       cb.addEventListener('change', () => { const p = store.get('progress', {}); p[pageId] = cb.checked; store.set('progress', p); });
-      slot.append(h('label', { class: 'progress-check' }, cb, 'Mark this topic as revised'));
+      slot.append(h('label', { class: 'switch' }, cb, 'Mark this topic as revised'));
     }
-    // links to practise
+    // ----- links to practise -----
     $$('[data-practice]').forEach(el => {
       const t = el.dataset.practice;
-      el.append(h('a', { class: 'btn', href: `quiz.html?topic=${t}` }, 'Practise questions'), ' ',
+      el.append(h('a', { class: 'btn', href: `quiz.html?topic=${t}` }, 'Practise questions'),
         h('a', { class: 'btn secondary', href: `flashcards.html?deck=${t}` }, 'Flashcards'));
     });
+
+    // ----- search -----
+    let index = null, sel = -1, shown = [];
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    function textAfter(hd) {
+      let t = '', n = hd.nextElementSibling;
+      while (n && !/^H[123]$/.test(n.tagName) && t.length < 600) { if (!n.matches('script, .lab')) t += ' ' + n.innerHTML.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); n = n.nextElementSibling; }
+      return t.replace(/\s+/g, ' ').trim();
+    }
+    async function buildIndex() {
+      const items = PAGES.map(p => ({ page: p, title: p.title, href: p.file, text: [p.lectures, p.short].filter(Boolean).join(' '), isPage: true }));
+      const add = (p, doc) => {
+        $$('.content h2, .content h3.toc-item', doc).forEach((hd, i) => {
+          const id = hd.id || slugify(hd.textContent, i);
+          items.push({ page: p, title: hd.textContent.replace(/Extra$/i, '').trim(), href: `${p.file}#${id}`, text: textAfter(hd) });
+        });
+      };
+      if (/^https?:/.test(location.protocol)) {
+        await Promise.all(PAGES.map(async p => {
+          try {
+            if (p.id === pageId) { add(p, document); return; }
+            const html = await (await fetch(p.file)).text();
+            add(p, new DOMParser().parseFromString(html, 'text/html'));
+          } catch (e) { /* offline or file:// — titles only */ }
+        }));
+      } else add(page, document);
+      return items;
+    }
+    function hilite(s, words) {
+      let out = esc(s);
+      for (const w of words) if (w.length > 1) out = out.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>');
+      return out;
+    }
+    function snippet(text, words) {
+      const low = text.toLowerCase(); let at = -1;
+      for (const w of words) { at = low.indexOf(w); if (at >= 0) break; }
+      if (at < 0) return text.slice(0, 120);
+      const st = Math.max(0, at - 40);
+      return (st ? '…' : '') + text.slice(st, st + 140);
+    }
+    async function runSearch() {
+      const q = input.value.trim().toLowerCase();
+      if (!q) { search.classList.remove('active'); return; }
+      if (!index) { results.innerHTML = '<div class="search-empty">Building index…</div>'; search.classList.add('active'); index = await buildIndex(); }
+      const words = q.split(/\s+/).filter(Boolean);
+      shown = index.map(it => {
+        const t = it.title.toLowerCase(), b = (it.text || '').toLowerCase();
+        if (!words.every(w => t.includes(w) || b.includes(w))) return null;
+        const score = words.reduce((s, w) => s + (t.includes(w) ? 10 : 0) + (t.startsWith(w) ? 5 : 0) + (b.includes(w) ? 1 : 0), 0) + (it.isPage ? 3 : 0);
+        return { it, score };
+      }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 14).map(x => x.it);
+      sel = shown.length ? 0 : -1;
+      results.innerHTML = shown.length ? shown.map((it, i) =>
+        `<a class="search-result${i === sel ? ' sel' : ''}" href="${it.href}"><span class="sr-title">${hilite(it.title, words)}</span> <span class="sr-page">${it.isPage ? (it.page.lectures || 'Page') : esc(it.page.title)}</span>${it.text && !it.isPage ? `<span class="sr-snip">${hilite(snippet(it.text, words), words)}</span>` : ''}</a>`).join('')
+        : `<div class="search-empty">No results for “${esc(input.value.trim())}”.</div>`;
+      search.classList.add('active');
+    }
+    input.addEventListener('input', runSearch);
+    input.addEventListener('focus', () => { if (input.value.trim()) runSearch(); });
+    input.addEventListener('keydown', e => {
+      const links = $$('.search-result', results);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); if (!links.length) return;
+        sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length;
+        links.forEach((l, i) => l.classList.toggle('sel', i === sel)); links[sel].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter' && links[sel]) { e.preventDefault(); location.href = links[sel].getAttribute('href'); search.classList.remove('active'); input.blur(); }
+      else if (e.key === 'Escape') { search.classList.remove('active'); input.blur(); }
+    });
+    results.addEventListener('click', () => { search.classList.remove('active'); input.blur(); side.classList.remove('open'); });
+    document.addEventListener('click', e => { if (!search.contains(e.target)) search.classList.remove('active'); });
+    document.addEventListener('keydown', e => {
+      if (e.key === '/' && e.target.matches && !e.target.matches('input, textarea, select, [contenteditable]')) { e.preventDefault(); input.focus(); }
+    });
   }
-  function themeLabel(t) { return t === 'dark' ? '☾ Dark' : t === 'light' ? '☀ Light' : '◐ Auto'; }
 
   // re-render charts when the theme changes (plot/wave remember their latest arguments per container)
   const live = new Map();

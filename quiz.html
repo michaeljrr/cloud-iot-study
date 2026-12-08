@@ -10,169 +10,34 @@
 <main><div class="page-grid"><nav class="toc"></nav><article class="content">
 
 <h1>Question bank</h1>
-<p class="lead">Randomised numeric questions (new numbers every time), concept MCQs and exam-style open questions, each with a worked solution. Questions marked <span class="chip">HW1</span> follow Homework 1's style. Your hit rate per question is saved in this browser.</p>
+<p class="lead">Randomised numeric questions (new numbers every time), concept MCQs and exam-style open questions, each with a worked solution. Questions tagged HW1 follow Homework 1's style. Your hit rate per question is saved in this browser.</p>
 
-<h2>Setup</h2>
-<div class="deck-picker" id="topics"></div>
-<div class="controls">
-  <label>Type<select id="qz-kind"><option value="">all</option><option value="num">numeric</option><option value="text">bits / hex</option><option value="mcq">multiple choice</option><option value="open">open (self-marked)</option></select></label>
-  <label>Order<select id="qz-order"><option value="weak">weakest first</option><option value="random">random</option></select></label>
-  <label><input type="checkbox" id="qz-extra"> Include <span class="badge-extra">Extra</span></label>
-  <label><input type="checkbox" id="qz-hw"> HW1-style only</label>
-  <button class="btn secondary" id="qz-all">All topics</button>
+<div class="panel">
+  <div class="panel-head"><h4>Topics</h4><span class="spacer"></span>
+    <button class="btn secondary" id="qz-all">All</button><button class="btn secondary" id="qz-none">None</button></div>
+  <div class="toggle-row" id="topics"></div>
+  <div class="controls" style="margin:0">
+    <label>Type<select id="qz-kind"><option value="">All types</option><option value="num">Numeric</option><option value="text">Bits / hex</option><option value="mcq">Multiple choice</option><option value="open">Open (self-marked)</option></select></label>
+    <label>Order<select id="qz-order"><option value="weak">Weakest first</option><option value="random">Random</option></select></label>
+    <label class="switch" style="flex-direction:row;font-size:.86rem;color:var(--text);font-weight:400"><input type="checkbox" id="qz-extra"> Include <span class="badge-extra" style="margin-left:0">Extra</span></label>
+    <label class="switch" style="flex-direction:row;font-size:.86rem;color:var(--text);font-weight:400"><input type="checkbox" id="qz-hw"> HW1-style only</label>
+  </div>
 </div>
 
 <h2>Practice</h2>
-<div class="stat-grid" id="qz-session" style="margin-bottom:12px"></div>
+<div class="stat-strip" id="qz-session"></div>
 <div id="qz-area"></div>
+<p class="fc-keys"><kbd>Enter</kbd> check / next · <kbd>A</kbd>–<kbd>D</kbd> pick a choice · <kbd>N</kbd> new numbers · <kbd>←</kbd> previous question</p>
+
+<div class="callout tip"><span class="label">Answer formats</span> Numeric: plain numbers (<code>0.99</code>, <code>3e8</code>) in the unit shown. A ±2% tolerance applies unless stated. Bits / hex: spaces and case are ignored, and a <code>0x</code> prefix is optional.</div>
 
 <h2>Your stats</h2>
-<div id="qz-stats"></div>
+<div class="panel"><div class="topic-bars" id="qz-stats"></div></div>
 <p><button class="btn bad" id="qz-reset">Reset question stats</button></p>
-
-<div class="callout tip"><b>Answer formats.</b> Numeric: plain numbers (<code>0.99</code>, <code>3e8</code>), in the unit shown. A ±2% tolerance applies unless stated. Bits / hex: spaces and case are ignored, and a <code>0x</code> prefix is optional.</div>
 
 </article></div></main>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/data/questions.js"></script>
-<script>
-(function () {
-  const { $, h, store, PAGES, shuffle, fmt } = CIOT;
-  const ALL = window.CIOT_QUESTIONS;
-  const R = { ri: (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick: arr => arr[Math.floor(Math.random() * arr.length)] };
-  const title = id => (PAGES.find(p => p.id === id) || {}).short || id;
-  const topics = [...new Set(ALL.map(q => q.topic))];
-  let stats = store.get('qstats', {});
-  const params = new URLSearchParams(location.search);
-  let sel = new Set(params.get('topic') ? params.get('topic').split(',') : topics);
-  if (params.get('topic') === 'extras') $('#qz-extra').checked = true;
-  let session = { n: 0, ok: 0 }, cur = null, last = null;
-
-  function drawTopics() {
-    const box = $('#topics'); box.innerHTML = '';
-    topics.forEach(t => {
-      const cb = h('input', { type: 'checkbox' }); cb.checked = sel.has(t);
-      cb.onchange = () => { cb.checked ? sel.add(t) : sel.delete(t); if (t === 'extras' && cb.checked) $('#qz-extra').checked = true; next(); };
-      box.append(h('label', null, cb, `${title(t)} (${ALL.filter(q => q.topic === t).length})`));
-    });
-  }
-  $('#qz-all').onclick = () => { sel = new Set(topics); drawTopics(); next(); };
-  ['#qz-kind', '#qz-order', '#qz-extra', '#qz-hw'].forEach(s => $(s).addEventListener('change', next));
-  $('#qz-reset').onclick = () => { if (confirm('Reset all question stats?')) { stats = {}; store.set('qstats', stats); drawStats(); } };
-
-  function pool() {
-    const k = $('#qz-kind').value;
-    return ALL.filter(q => sel.has(q.topic) && (!k || q.kind === k) && ($('#qz-extra').checked || !q.extra || q.topic === 'extras' && sel.size === 1) && (!$('#qz-hw').checked || q.hw));
-  }
-  const score = q => { const s = stats[q.id]; return s ? (s.ok + 1) / (s.n + 2) : 0.5; };
-  function pickQ() {
-    const all = pool(), p = all.length > 1 ? all.filter(q => q.id !== last) : all;
-    if (!p.length) return null;
-    if ($('#qz-order').value === 'weak') {
-      const sorted = shuffle(p).sort((a, b) => score(a) - score(b));
-      return sorted[Math.floor(Math.random() * Math.min(4, sorted.length))];
-    }
-    return R.pick(p);
-  }
-  function record(ok) {
-    const s = stats[cur.def.id] || { n: 0, ok: 0 };
-    s.n++; if (ok) s.ok++;
-    stats[cur.def.id] = s; store.set('qstats', stats);
-    session.n++; if (ok) session.ok++;
-    drawSession(); drawStats();
-  }
-  function drawSession() {
-    $('#qz-session').innerHTML = `<div class="stat"><div class="n">${session.n}</div><div class="l">answered this session</div></div>
-      <div class="stat"><div class="n">${session.n ? Math.round(100 * session.ok / session.n) : 0}%</div><div class="l">session accuracy</div></div>
-      <div class="stat"><div class="n">${pool().length}</div><div class="l">question types in pool</div></div>`;
-  }
-  function drawStats() {
-    const rows = topics.map(t => {
-      const qs = ALL.filter(q => q.topic === t), n = qs.reduce((a, q) => a + (stats[q.id] ? stats[q.id].n : 0), 0), ok = qs.reduce((a, q) => a + (stats[q.id] ? stats[q.id].ok : 0), 0);
-      const weak = qs.filter(q => stats[q.id] && stats[q.id].n >= 2 && stats[q.id].ok / stats[q.id].n < 0.6).map(q => q.title);
-      return `<tr><td>${title(t)}</td><td>${n}</td><td>${n ? Math.round(100 * ok / n) + '%' : '—'}</td><td><div class="progress-bar"><div style="width:${n ? 100 * ok / n : 0}%"></div></div></td><td class="small">${weak.join(', ') || ''}</td></tr>`;
-    });
-    $('#qz-stats').innerHTML = `<div class="table-wrap"><table><tr><th>Topic</th><th>Attempts</th><th>Correct</th><th style="width:25%"></th><th>Weak spots (&lt;60%)</th></tr>${rows.join('')}</table></div>`;
-  }
-  const norm = s => String(s).replace(/0x/gi, '').replace(/[\s,]/g, '').toUpperCase();
-  function check(inst, raw) {
-    if (inst.def.kind === 'num') {
-      const v = parseFloat(String(raw).replace(/,/g, '').replace(/×10\^/, 'e'));
-      if (!Number.isFinite(v)) return null;
-      const g = inst.g, tol = g.tol ?? 0.02;
-      return g.abs !== undefined ? Math.abs(v - g.ans) <= g.abs : Math.abs(v - g.ans) <= Math.max(tol * Math.abs(g.ans), 1e-9);
-    }
-    const t = norm(raw); if (!t) return null;
-    return [inst.g.ans, ...(inst.g.alt || [])].some(a => norm(a) === t);
-  }
-  function next() { const d = pickQ(); last = d && d.id; cur = d ? { def: d, g: d.gen(R), done: false } : null; render(); drawSession(); }
-  function regen() { if (cur) { cur = { def: cur.def, g: cur.def.gen(R), done: false }; render(); } }
-
-  function render() {
-    const area = $('#qz-area'); area.innerHTML = '';
-    if (!cur) { area.append(h('div', { class: 'card' }, 'No questions match these filters.')); return; }
-    const { def, g } = cur;
-    const s = stats[def.id];
-    const card = h('div', { class: 'q-card' });
-    card.append(h('div', { class: 'q-meta' }, h('span', { class: 'chip' }, title(def.topic)), h('span', { class: 'chip' }, { num: 'Numeric', text: 'Bits / hex', mcq: 'MCQ', open: 'Open' }[def.kind]),
-      def.hw ? h('span', { class: 'chip' }, 'HW1') : null, def.extra ? h('span', { class: 'badge-extra' }, 'Extra') : null,
-      h('span', { class: 'small muted', style: 'margin-left:auto' }, s ? `${s.ok}/${s.n} correct so far` : 'new')));
-    card.append(h('h3', { style: 'margin:4px 0 8px' }, def.title));
-    card.append(h('div', { html: g.q }));
-    const sol = h('div', { class: 'solution', html: `<b>Solution.</b> ${g.sol}` }); sol.hidden = true;
-    const fb = h('div', { class: 'output', style: 'margin-top:10px' }); fb.hidden = true;
-    const actions = h('div', { class: 'controls', style: 'margin-top:12px' });
-
-    if (def.kind === 'mcq') {
-      const order = g.noShuffle ? g.choices.map((_, i) => i) : shuffle(g.choices.map((_, i) => i));
-      const list = h('div', { class: 'q-choices' });
-      order.forEach(i => {
-        const b = h('button', { class: 'q-choice', html: g.choices[i] });
-        b.onclick = () => {
-          if (cur.done) return; cur.done = true;
-          const ok = i === g.correct;
-          b.classList.add(ok ? 'correct' : 'wrong');
-          [...list.children][order.indexOf(g.correct)].classList.add('correct');
-          record(ok); sol.hidden = false;
-        };
-        list.append(b);
-      });
-      card.append(list);
-    } else if (def.kind === 'open') {
-      const show = h('button', { class: 'btn' }, 'Show model answer');
-      const mark = h('div', { class: 'rate-row' }, h('span', { class: 'small muted' }, 'How did you do?'),
-        h('button', { class: 'btn good', onclick: () => { if (!cur.done) { cur.done = true; record(true); next(); } } }, 'Got it'),
-        h('button', { class: 'btn bad', onclick: () => { if (!cur.done) { cur.done = true; record(false); next(); } } }, 'Missed it'));
-      mark.hidden = true;
-      show.onclick = () => { sol.hidden = false; mark.hidden = false; show.hidden = true; };
-      card.append(h('textarea', { rows: 4, placeholder: 'Write your answer here first (not graded)…', style: 'width:100%;margin-top:10px' }));
-      actions.append(show); card.append(actions, mark);
-    } else {
-      const inp = h('input', { type: 'text', placeholder: def.kind === 'num' ? 'number' : 'bits / hex', style: 'min-width:200px' });
-      const unit = g.unit ? h('span', { class: 'muted' }, g.unit) : null;
-      const go = h('button', { class: 'btn' }, 'Check');
-      const submit = () => {
-        if (cur.done) return;
-        const r = check(cur, inp.value);
-        if (r === null) { fb.hidden = false; fb.innerHTML = '<span class="muted">Enter an answer first.</span>'; return; }
-        cur.done = true; record(r);
-        fb.hidden = false;
-        fb.innerHTML = r ? `<span class="good-text">Correct.</span>` : `<span class="bad-text">Not quite.</span> Expected <span class="v">${def.kind === 'num' ? fmt(g.ans, 4) : g.ans}</span>${g.unit ? ' ' + g.unit : ''}.`;
-        sol.hidden = false;
-      };
-      go.onclick = submit; inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cur.done ? next() : submit(); } });
-      actions.append(inp, unit, go, h('button', { class: 'btn secondary', onclick: () => { sol.hidden = !sol.hidden; if (!cur.done) { cur.done = true; record(false); } } }, 'Reveal'));
-      card.append(actions);
-      setTimeout(() => inp.focus({ preventScroll: true }), 0);
-    }
-    card.append(fb, sol);
-    card.append(h('div', { class: 'rate-row' },
-      def.kind !== 'open' ? h('button', { class: 'btn secondary', onclick: regen }, 'Same question, new numbers') : null,
-      h('button', { class: 'btn', onclick: next }, 'Next question →')));
-    area.append(card);
-  }
-  drawTopics(); drawStats(); next();
-})();
-</script>
+<script src="assets/js/quiz.js"></script>
 </body>
 </html>
