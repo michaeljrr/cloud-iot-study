@@ -9,10 +9,32 @@
 <body data-page="framework">
 <main><div class="page-grid"><nav class="toc"></nav><article class="content">
 
-<h1>IoT framework &amp; API gateways</h1>
-<p class="lead">L5 IoT Framework: the AWS IoT Lens (Well-Architected), design principles, serverless, API gateway</p>
+<h1>IoT overview, framework &amp; API gateways</h1>
+<p class="lead">L1 IoT Overview · L5 IoT Framework: the AWS IoT Lens (Well-Architected), design principles, serverless, API gateway</p>
 <div class="meta-row" data-progress></div>
 <div data-practice="framework"></div>
+
+<h2>What is IoT? (L1)</h2>
+<p>There is no single definition. The lecture quotes several. Know the common thread: <b>things (sensors/actuators/embedded devices) + network + computing that turns data into value</b>.</p>
+<div class="table-wrap"><table>
+<tr><th>Source</th><th>Emphasis</th></tr>
+<tr><td><b>IDC</b></td><td>A wired or wireless network of devices with <b>autonomous provisioning, management and monitoring</b>. Innately analytical and integrated.</td></tr>
+<tr><td><b>Cisco</b></td><td>The next evolution of the Internet: connecting the unconnected <b>people, processes, data and things</b>.</td></tr>
+<tr><td><b>GSMA</b></td><td>Devices capable of <b>two-way data transmission</b> (excludes passive sensors and RFID tags), over cellular, short-range and other links.</td></tr>
+<tr><td><b>IBM</b></td><td>A giant network of connected things and people that <b>collect and share data</b> about how they are used and their environment.</td></tr>
+<tr><td><b>McKinsey</b></td><td><b>Sensors and actuators</b> connected by networks to computing systems that <b>monitor or manage</b> connected objects, machines, the natural world, people and animals.</td></tr>
+<tr><td><b>IEEE IoT Journal</b></td><td>A <b>network of networks</b>: a massive number of things connected through communication and information infrastructure to provide <b>value-added services via intelligent data processing</b> (smart city, health, grid, home, transportation, shopping).</td></tr>
+</table></div>
+<ul>
+<li><b>Layered picture</b>: physical world → <b>things</b> (embedded devices, sensors, actuators) → <b>Internet</b> (network of networks) → <b>use cases / applications / services</b>.</li>
+<li><b>Milestones</b>: Matter 1.0 (2022, cross-brand smart-home standard), <b>Ambient IoT</b> (3GPP Release 19, 2025: battery-free devices), Matter 1.6 (2026, NFC setup and sharing across ecosystems).</li>
+<li><b>Tiny things, huge scale</b>: a keyword-spotting chip runs at &lt;140 µW vs ~1 200 W for an NVIDIA GB200. Connected devices: 18.5 B (2024) → 21.1 B (2025) → ~39 B forecast for 2030. Enterprise IoT spending US$324 B in 2025 (~13% annual growth).</li>
+<li><b>Design requirements / constraints</b> to weigh for any use case: cost, size, sensors, power, real-time, sense-making / analytics, connectivity, reliability, security, privacy, external data integration.</li>
+<li><b>Applications (verticals)</b>: personal (wearables, fitness), home (automation, security), vehicles (UAVs, autonomous cars), enterprise (healthcare, retail, smart office), industrial (agriculture, energy, supply chain, robotics), smart city and infrastructure. Singapore examples: NParks real-time park crowd map, HPB Healthy 365. <b>Platforms (horizontals)</b>: software, security, connectivity, analytics. <b>Building blocks</b>: hardware (processors, sensors), infrastructure (cloud, edge, mobile OS), connectivity (protocols, telecom, M2M/Wi-Fi).</li>
+<li><b>Trends</b>: things become tiny, cheap (&lt; S$0.10), low-energy and <b>battery-free</b>; <b>trillion-scale</b> IoT (&gt; 100 things per person); more <b>intelligent, autonomous and transparent</b>.</li>
+<li><b>Course components</b>: IoT connectivity, applications in IoT, cloud-native design, OS fundamentals. Course devices: ESP32 (MakePython ESP32 dev kit, ESP32-CAM) and Raspberry Pi.</li>
+</ul>
+<p class="small muted">Course admin from L1: final exam 15% (Mon 14 Dec, in class), homework 4 × 5%, labs 4 × 5%, midterm presentation 10%, final presentation 25%, participation 10%. Week 13 = serverless computing, cloud and on-device AI.</p>
 
 <h2>Example IoT architecture</h2>
 <p>The lecture's reference flow: <b>device telemetry</b> → <b>ingestion</b> → storage and processing → <b>backend device management</b>, built on a <b>serverless</b> back end.</p>

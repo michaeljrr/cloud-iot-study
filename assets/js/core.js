@@ -6,7 +6,7 @@
     { id: 'home', file: 'index.html', title: 'Home', short: 'Home' },
     { id: 'embedded', file: 'embedded.html', title: 'Embedded devices & I/O', short: 'Embedded', lectures: 'L2–L3' },
     { id: 'sensors', file: 'sensors.html', title: 'Sensors & IMU fusion', short: 'Sensors', lectures: 'L4' },
-    { id: 'framework', file: 'framework.html', title: 'IoT framework & API gateways', short: 'Framework', lectures: 'L5' },
+    { id: 'framework', file: 'framework.html', title: 'IoT overview, framework & API gateways', short: 'Framework', lectures: 'L1, L5' },
     { id: 'protocols', file: 'protocols.html', title: 'IoT protocols: MQTT & CoAP', short: 'MQTT/CoAP', lectures: 'L6' },
     { id: 'containers', file: 'containers.html', title: 'Containers & Docker', short: 'Docker', lectures: 'L7–L10' },
     { id: 'kubernetes', file: 'kubernetes.html', title: 'Kubernetes (Dell)', short: 'Kubernetes', lectures: 'Dell guide' },

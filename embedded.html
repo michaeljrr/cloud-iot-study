@@ -47,6 +47,19 @@
 </table></div>
 <p>Pins: SoC 49, WROVER 39, MakePython 32. Pins can be reused (multiplexed). Peripherals: GPIO, ADC, DAC, SD/SDIO/MMC, <b>3× UART, 2× I2C, 4× SPI</b>, I2S, PWM, plus Wi-Fi/BT, a crypto accelerator, a Hall sensor, 1 Kb eFuse, and an RTC with a ULP co-processor.</p>
 
+<h3 class="toc-item">MCU evolution (bus width)</h3>
+<div class="table-wrap"><table>
+<tr><th>Bus width</th><th>Example MCU</th><th>Example board</th><th>Spec</th></tr>
+<tr><td>4-bit</td><td>TMS 1000 (Texas Instruments)</td><td>—</td><td>1974, 1 KB ROM, 256-bit RAM</td></tr>
+<tr><td>8-bit</td><td>AVR ATmega328P (Microchip)</td><td>Arduino Uno Rev3</td><td>16 MHz, 32 KB flash, 2 KB SRAM</td></tr>
+<tr><td>16-bit</td><td>MSP430G2553 (TI)</td><td>TI MSP-EXP430G2ET</td><td>16 MHz, 16 KB flash, 512 B SRAM</td></tr>
+<tr><td>32-bit</td><td>Kinetis KL26Z (NXP), ARM Cortex-M0+ (ARMv6-M)</td><td>micro:bit</td><td>48 MHz, 128 KB flash, 16 KB SRAM</td></tr>
+<tr><td>32-bit</td><td>STM32F103C8T6 (ST), ARM Cortex-M3 (ARMv7-M)</td><td>STM32duino "blue pill"</td><td>72 MHz, 128 KB flash, 20 KB SRAM</td></tr>
+<tr><td>32-bit</td><td>ESP32-D0WD (Espressif), Xtensa LX6</td><td>ESP32 dev board</td><td>240 MHz, 448 KB ROM, 520 KB SRAM, off-chip flash</td></tr>
+</table></div>
+<p class="small">The slide's spec column didn't survive PDF text extraction cleanly, so the specs above are matched to each chip from its datasheet. Check them against the slide if a question asks for exact numbers. The trend: wider buses, faster clocks, much more memory, and radios on chip.</p>
+<p class="small">Code that runs from flash is placed by <b>ESP-IDF</b> (Espressif IoT Development Framework) in the <b>IROM</b> region; see the cache paragraph in Memory below.</p>
+
 <h2>Memory</h2>
 <div class="table-wrap"><table>
 <tr><th>Type</th><th>Volatile?</th><th>Speed</th><th>Notes / typical use</th></tr>

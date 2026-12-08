@@ -69,10 +69,15 @@
 </div>
 
 <h2>Bluetooth Low Energy</h2>
+<p><b>Why so many IoT networks?</b> New technologies fill gaps in the design space (range × data rate × power), radio technology evolves quickly, and <b>building a radio into a popular device speeds adoption and cuts cost</b>: Wi-Fi in laptops (no external card), Bluetooth Classic in phones (wireless headsets), BLE in smartphones (wearables). Bluetooth is maintained by the <b>Bluetooth SIG</b> as radios + protocols + <b>profiles</b> (e.g. the hands-free calling profile for a headset).</p>
 <div class="cols-2">
 <div class="card"><h3>Bluetooth Classic (BR/EDR)</h3>~10–100 m, 2.4 GHz ISM, <b>1 MHz</b> spacing (79 ch) with hopping. BR 1 Mb/s GFSK. EDR 2 or 3 Mb/s PSK. Class 1 up to 100 mW. All traffic is on hopping data channels.</div>
 <div class="card"><h3>BLE (Bluetooth 4.0+, "Wibree", Nokia 2006)</h3>Small, discrete data. New PHY, <b>advertising</b> for discovery and connection setup, asynchronous connectionless MAC, <b>GATT</b>, client/server model. Up to 2 Mb/s (optional). Room scale ~10 m. Months to years of battery at ~100 kB/day. Smartphones act as gateways.</div>
 </div>
+<ul>
+<li><b>BLE vs Classic</b> differ in channel spacing (2 MHz vs 1 MHz) and <b>mechanism</b>: Classic puts all traffic on hopping data channels. BLE uses <b>advertising (broadcasting)</b> on 3 channels for discovery, plus hopping data channels for connections.</li>
+<li><b>BLE has three parts</b>: <b>Controller</b> (PHY + Link Layer), <b>Host</b> (discovery, security, access to data: GAP, GATT, ATT, SMP, L2CAP) and <b>Application</b> (e.g. heart-rate monitoring). HCI joins host and controller.</li>
+</ul>
 
 <h3 class="toc-item">PHY: channels &amp; hopping</h3>
 <div class="formula">2.4 GHz ISM · 40 channels × 2 MHz · GFSK
@@ -80,6 +85,11 @@ Advertising: ch 37 = 2402 MHz · ch 38 = 2426 MHz · ch 39 = 2480 MHz
 Data ch k (0–10) → 2404 + 2k MHz        Data ch k (11–36) → 2428 + 2(k − 11) MHz
 Hop model: f_next = (f_current + hop) mod 37      e.g. (35 + 5) mod 37 = 3
 <span class="note">The three advertising channels sit in the gaps between Wi-Fi channels 1, 6 and 11. AFH removes data channels with persistent interference from the hop set.</span></div>
+<ul>
+<li><b>Why hop?</b> Coexistence: one Wi-Fi transmission (20 MHz) overlaps <b>several</b> 2 MHz BLE channels, so hopping avoids repeated interference on one channel.</li>
+<li>Slide example of a connection over time: event 1 on ch 20 (2446 MHz), then ch 15 (2436 MHz), then ch 5 (2414 MHz)… Check: ch 20 → 2428 + 2·9 = 2446 ✓; ch 5 → 2404 + 10 = 2414 ✓.</li>
+<li><b>AFH</b>: without it the hop sequence still lands on bad channels. With it, those channels are excluded and the device hops only among usable ones.</li>
+</ul>
 <div class="lab" id="lab-hop">
   <div class="lab-title">Channel map, hopping &amp; adaptive frequency hopping</div>
   <div class="controls">
@@ -100,6 +110,17 @@ Hop model: f_next = (f_current + hop) mod 37      e.g. (35 + 5) mod 37 = 3
 <li><b>Scanner</b> listens. A packet is received only when the <b>time and channel both match</b> (separate schedules).</li>
 <li><b>Initiator</b> (phone) sends <code>CONNECT_REQ</code> on the <b>same advertising channel</b>. Phone becomes <b>Central</b> (legacy: master), sensor becomes <b>Peripheral</b> (slave).</li>
 <li><b>Broadcaster → Observer(s)</b>: no connection, many observers can receive the same data.</li>
+<li><b>Role names by layer</b> (exam favourite):</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Where the role applies</th><th>Device sending / starting</th><th>Device listening / accepting</th></tr>
+<tr><td>Link Layer, connection</td><td>Initiator → <b>Central</b> (legacy master)</td><td>Advertiser → <b>Peripheral</b> (legacy slave)</td></tr>
+<tr><td>Link Layer, discovery</td><td>Advertiser</td><td>Scanner</td></tr>
+<tr><td>GAP, broadcasting</td><td><b>Broadcaster</b></td><td><b>Observer</b></td></tr>
+<tr><td>GATT data exchange</td><td><b>Client</b> (reads/writes, usually the phone)</td><td><b>Server</b> (holds data, sends notifications, usually the sensor)</td></tr>
+</table></div>
+<p class="small">GAP = connectivity (discover, connect, broadcast, secure connections). GATT = data and services. GAP and GATT roles are independent: a sensor is usually Peripheral <i>and</i> GATT server, but it doesn't have to be.</p>
+<ul>
 <li>An advertising capture shows the packet type (ADV_IND), advertiser address, and AD data (flags, appearance, Tx power, service UUID).</li>
 </ul>
 <div class="lab"><div class="lab-title">Sort the BLE roles</div><div id="roles-game"></div></div>
@@ -209,6 +230,8 @@ Duty cycle = t_active / T_int        Battery life ≈ capacity (mAh) / I_avg (mA
 <li><b>Routing</b> chooses a path (e.g. A–B–D). <b>Forwarding</b> moves a packet one hop to the <b>next hop</b>.</li>
 <li>Why wireless routing is hard: forwarding costs <b>battery</b> (relays sleep), <b>movement</b> and weak signals change neighbours, <b>interference</b> loses packets, delivery can differ by <b>direction</b> (asymmetric links: data and ACK go opposite ways), plus QoS needs (reliability, minimum throughput, maximum delay).</li>
 <li>Model the network as a <b>graph</b>: node = device, edge = usable link, weight = cost. <b>Dijkstra</b> finds the lowest-total-weight path.</li>
+<li><b>Slide intuition example</b>: two 2-hop routes A→B→D (each link 9/10 delivered) and A→C→D (each link 6/10). Hop count ties (2 vs 2). Expected attempts: via B = 10/9 + 10/9 = <b>2.22</b>, via C = 10/6 + 10/6 = <b>3.33</b> → go via B. ETX counts the first attempt plus retries.</li>
+<li><b>Hop count on the Dijkstra graph</b>: every link weight = 1, so S–A–D costs 2 and S–B–C–D costs 3 → hop count picks S–A–D, while the weighted graph picks S–B–C–D (cost 4 vs 5). Hop count ignores link quality: real measured links have very different delivery ratios, and a "usable link" cutoff is an assumption.</li>
 <li><b>Shared spectrum</b>: when nearby hops cannot transmit together, an n-hop route needs n slots per packet, so <b>wireless throughput ≈ 1/n</b> (wired stays 1).</li>
 </ul>
 <div class="lab" id="lab-dijk">

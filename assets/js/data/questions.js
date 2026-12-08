@@ -434,5 +434,39 @@
     { q: 'A serverless "cold start" is…', choices: ['latency to boot a new function instance', 'a device boot after OTA', 'TLS handshake time', 'a database warm-up'], correct: 0, sol: 'No warm instance is available, so the platform starts one.' },
   ]), { extra: 1 });
 
+  // ================= GAP-FILL ADDITIONS =================
+  add('ble-roles', 'networking', 'mcq', 'BLE role names', R => R.pick([
+    { q: 'A phone sends CONNECT_REQ to a sensor. After the connection, the phone\'s Link Layer role is…', choices: ['Central', 'Peripheral', 'Observer', 'GATT server'], correct: 0, sol: 'The initiator becomes Central (legacy master); the advertiser becomes Peripheral (legacy slave).' },
+    { q: 'A temperature beacon shares readings with many phones without connecting. Its GAP role is…', choices: ['Broadcaster', 'Central', 'Peripheral', 'Initiator'], correct: 0, sol: 'Broadcaster → Observer(s): no connection, many observers can receive the same advertising data.' },
+    { q: 'The heart-rate sensor holds the Heart Rate Measurement characteristic and sends notifications. Its GATT role is…', choices: ['Server', 'Client', 'Central', 'Scanner'], correct: 0, sol: 'GATT server holds the data and sends notifications/indications; the phone is the GATT client.' },
+    { q: 'Which pair is a Link Layer discovery pair?', choices: ['Advertiser / Scanner', 'Client / Server', 'Broadcaster / Central', 'Server / Observer'], correct: 0, sol: 'Advertiser sends on ch 37/38/39; Scanner listens. A packet is received only when time and channel match.' },
+  ]));
+  add('mesh-etx-simple', 'networking', 'num', 'Expected attempts on a lossy route', R => {
+    const a = R.pick([0.9, 0.8, 0.75, 0.6, 0.5]), b = R.pick([0.9, 0.8, 0.6, 0.5]), n = R.ri(2, 4);
+    const ea = n / a, eb = n / b;
+    return { q: `Two ${n}-hop routes. Every link on route X delivers ${a * 100}% of data packets, every link on route Y delivers ${b * 100}% (all ACKs arrive). Hop count ties. What is route X's expected number of transmissions (ETX)?`, ans: ea,
+      sol: `Link ETX = 1/(d_f·d_r) = 1/${a} = ${f(1 / a, 3)}. Route ETX = ${n} × ${f(1 / a, 3)} = <b>${f(ea, 3)}</b>. Route Y = ${n}/${b} = ${f(eb, 3)}, so ETX picks ${ea < eb ? 'X' : ea > eb ? 'Y' : 'either (tie)'}.` };
+  });
+  add('k8s-intro', 'kubernetes', 'mcq', 'Kubernetes basics (guide module 1–2)', R => R.pick([
+    { q: 'Kubernetes was originally developed by… and donated to… in 2015.', choices: ['Google, the CNCF', 'Docker, the Linux Foundation', 'Red Hat, Apache', 'Rancher, the CNCF'], correct: 0, sol: 'Google → Cloud Native Computing Foundation (2015). Name = Greek for helmsman.' },
+    { q: 'Which plane runs the applications you deploy?', choices: ['Data plane (worker nodes)', 'Control plane (master nodes)', 'etcd', 'The API server'], correct: 0, sol: 'Control plane manages the cluster; worker nodes in the data plane run the workloads.' },
+    { q: '<code>kubectl run mydatabase --image=mysql</code> shows CrashLoopBackOff. The first thing to run is…', choices: ['kubectl logs mydatabase', 'kubectl scale', 'kubectl rollout undo', 'kubectl taint'], correct: 0, sol: 'Logs show the database is uninitialized with no password option. Add env MYSQL_ROOT_PASSWORD (ideally from a Secret).' },
+    { q: 'k3s is…', choices: ['a minimal Kubernetes distribution for IoT and edge', 'a container runtime', 'a Docker registry', 'a cloud load balancer'], correct: 0, sol: 'k3s (Rancher) is lightweight Kubernetes; k3d runs k3s inside Docker.' },
+    { q: 'Which command writes a Deployment YAML without creating anything?', choices: ['kubectl create deployment d --image=nginx --dry-run=client -o yaml', 'kubectl apply -f d.yaml', 'kubectl edit deployment d', 'kubectl get deployment d'], correct: 0, sol: '--dry-run=client tests locally; -o yaml prints the manifest so you can save and apply it declaratively.' },
+    { q: 'A pod sits in phase Pending with STATUS ContainerCreating. Most likely…', choices: ['its images are still being pulled', 'it exited with code 0', 'its node is unreachable', 'it was OOMKilled'], correct: 0, sol: 'Pending covers "not scheduled yet" and "images pulling" (ContainerCreating). Succeeded = exit 0; Unknown = node unreachable.' },
+  ]));
+  add('iot-def', 'framework', 'mcq', 'IoT definitions (L1)', R => R.pick([
+    { q: 'Which definition explicitly excludes passive sensors and RFID tags by requiring two-way data transmission?', choices: ['GSMA', 'Cisco', 'IBM', 'IEEE IoT Journal'], correct: 0, sol: 'GSMA counts devices capable of two-way data transmission.' },
+    { q: 'Which describes IoT as "a network of networks" that provides value-added services via intelligent data processing?', choices: ['IEEE IoT Journal', 'IDC', 'McKinsey', 'GSMA'], correct: 0, sol: 'IEEE IoT Journal definition, with smart city/health/grid/home/transportation/shopping examples.' },
+    { q: 'Ambient IoT (3GPP Release 19) targets…', choices: ['battery-free, very low-cost devices', 'satellite broadband', 'cross-brand smart-home setup over NFC', 'AI accelerators in the cloud'], correct: 0, sol: 'Ambient IoT = energy-harvesting / battery-free things. Matter is the cross-brand smart-home standard.' },
+  ]));
+  add('uwb-ds-k', 'uwb', 'num', 'DS-TWR clock-rate ratio', R => {
+    const e = R.pick([1, 2, 5, 10]) / 100, tof = R.pick([10, 20, 30]), db = R.pick([100, 200]), da = R.pick([60, 80, 120]);
+    const k = 1 + e, DBphys = db / k, RA = 2 * tof + DBphys, RBphys = 2 * tof + da, RB = RBphys * k;
+    const kh = (db + RB) / (RA + da);
+    return { q: `DS-TWR. The device measures R_A = ${f(RA, 5)} ns and waits D_A = ${da} ns before the final. The anchor reports D_B = ${db} ns and R_B = ${f(RB, 5)} ns on its own clock. Estimate the anchor/device clock-rate ratio k̂.`, ans: kh, tol: 0.001,
+      sol: `Both poll-to-final spans are the same physical time, so k̂ = (D_B + R_B)/(R_A + D_A) = (${db} + ${f(RB, 5)})/(${f(RA, 5)} + ${da}) = <b>${f(kh, 4)}</b>. Then ToF = (R_A − D_B/k̂)/2 = ${f((RA - db / kh) / 2, 4)} ns.` };
+  });
+
   window.CIOT_QUESTIONS = Q;
 })();

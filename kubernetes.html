@@ -14,6 +14,17 @@
 <div class="meta-row" data-progress></div>
 <div data-practice="kubernetes"></div>
 
+<h2>Why Kubernetes?</h2>
+<ul>
+<li><b>Kubernetes</b> = an open-source platform that <b>orchestrates the deployment, scaling and management of containerised applications</b>. Originally developed by <b>Google</b>, donated to the <b>CNCF</b> (Cloud Native Computing Foundation) in <b>2015</b>. Greek for <i>helmsman / pilot</i>. Abbreviated <b>k8s</b> (8 letters between k and s).</li>
+<li><b>What can go wrong</b> with apps on fixed hosts: service disruptions from new rollouts, scalability problems, service-dependency issues, compute / OS / network / storage failures, inconsistent configurations.</li>
+<li>Kubernetes <b>decouples the software from the infrastructure</b>, giving <b>high availability, reliability, resiliency, scalability and self-healing</b>. You say <i>what</i> containers to run, and Kubernetes decides <i>where</i>, abstracting away the physical CPUs, memory, storage and network.</li>
+<li>Apps must be packaged as <b>container images</b>. Containers suit <b>microservices</b> (an app split into small, independent services): portability, consistency, scalability, resource efficiency. Containers promise <b>"build once, run anywhere"</b>.</li>
+<li><b>Immutable images</b>: to change an app, build a <b>new image</b> that replaces the old one. Never apply incremental changes to existing images or running containers.</li>
+<li><b>Platform portability</b>: the same workloads run on-prem, cloud, hybrid cloud or edge.</li>
+<li><b>Cluster</b> = a collection of <b>nodes</b> (hosts providing compute, memory, storage, network). <b>Control plane</b> = one or more master nodes that control and manage the cluster. <b>Data plane</b> = one or more worker nodes that run your apps. You talk to the cluster's declarative REST API with <b>kubectl</b>.</li>
+<li><b>Distributions</b>: managed Amazon EKS, Azure AKS, Google GKE; Red Hat OpenShift, Rancher, VMware Tanzu (TKG). The guide uses <b>k3d</b> = a wrapper that runs <b>k3s</b> (Rancher's minimal Kubernetes for <b>IoT and edge</b>) inside Docker, for single- or multi-node local clusters.</li>
+</ul>
 <h2>Architecture</h2>
 <p>Kubernetes (K8s) orchestrates containers across a cluster and exposes a <b>declarative REST API</b> that you drive with <code>kubectl</code>. You declare a <b>desired state</b> and controllers keep working until the actual state matches it.</p>
 <div class="cols-2">
@@ -39,6 +50,8 @@ kubectl → <b>API server</b> (authenticates, validates, stores the Pod in <b>et
 <h2>Pods, ReplicaSets, Deployments</h2>
 <ul>
 <li><b>Pod</b>: the smallest deployable unit. One or more containers sharing a network namespace (IP) and volumes. Pods are ephemeral.</li>
+<li><b>Pod lifecycle</b>: the STATUS column of <code>kubectl get pod</code> shows the phase. <b>Pending</b> (accepted, not yet scheduled or images still pulling; shown as <code>ContainerCreating</code> while pulling) → <b>Running</b> → <b>Succeeded</b> (all containers exited 0) or <b>Failed</b> (a container exited non-zero). <b>Unknown</b> = the node can't be reached.</li>
+<li><b>Scheduler placement</b>: in the guide's multi-node k3d cluster the master is tainted so app pods land only on workers: <code>kubectl taint node k3d-mycluster-server-0 node-role.kubernetes.io/master=:NoSchedule</code>. Pods without a matching <b>toleration</b> are not scheduled there. Which worker a pod lands on is up to the scheduler.</li>
 <li><b>ReplicaSet</b>: ensures a <b>specified number of pod replicas</b> are running at all times, using a <b>reconciliation loop</b>. If a pod fails or is deleted, it creates a new one. It does the <b>self-healing and scaling</b>, and is designed for stateless microservices.</li>
 <li><b>Deployment</b>: abstracts the ReplicaSet (you never manage the RS directly) and adds <b>rolling updates and rollbacks</b>. Each new version gets a new ReplicaSet. <b>Prefer Deployments to bare Pods.</b></li>
 <li><b>Labels</b> are key-value tags. <b>Label selectors</b> group objects: a Deployment's <code>selector.matchLabels</code> must match its pod template labels. Example: <code>kubectl get pods --selector tier=frontend</code> (short form <code>-l</code>). <b>Annotations</b> hold non-identifying metadata.</li>
@@ -67,6 +80,10 @@ kubectl delete pod web</code></pre>Quick for experiments, but error-prone and ha
 <pre><code>kubectl apply -f deployment.yaml</code></pre>
 K8s works out the changes needed. Version-controlled and repeatable. <b>Best practice for production.</b></div>
 </div>
+<ul>
+<li><b>Generate YAML imperatively, then manage it declaratively</b>: <code>kubectl create deployment test-deploy --image=nginx --dry-run=client -o yaml &gt; mytestdeploy.yaml</code>. <code>--dry-run=client</code> tests the command without creating anything.</li>
+<li><code>kubectl edit deployment web-deploy</code> changes the live object directly. Convenient, but in production prefer editing the file and <code>kubectl apply -f</code> (version-controlled, fewer manual errors).</li>
+</ul>
 <pre><code>apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -197,6 +214,8 @@ spec:
 <p>Troubleshooting loop: <b>find the root cause</b> → inspect <b>status and events</b> (<code>get</code>, <code>describe</code>, <code>get events</code>) → examine <b>logs</b> (<code>kubectl logs</code>, <code>exec</code>) → review <b>quotas and limits</b> → fix.</p>
 <div class="callout exam"><span class="label">Guide scenario: Pending pod</span>
 A pod with <code>nodeSelector: {tier: backend}</code> stays <b>Pending</b>. <code>describe pod</code> shows <code>FailedScheduling … 3 node(s) didn't match Pod's node affinity/selector</code> (plus a taint on the master). Fix: <code>kubectl label nodes k3d-mycluster-agent-1 tier=backend</code>, then the pod runs on that node. Remove the label with <code>tier-</code>.</div>
+<div class="callout exam"><span class="label">Guide scenario: CrashLoopBackOff</span>
+<code>kubectl run mydatabase --image=mysql</code> → STATUS <code>ContainerCreating</code> → <code>Error</code> → <b><code>CrashLoopBackOff</code></b> with a rising RESTARTS count (kubelet keeps restarting it with growing back-off delays). <code>kubectl logs mydatabase</code> shows <i>"Database is uninitialized and password option is not specified"</i>. Fix: delete the pod and re-create it from a manifest that injects an env var (<code>MYSQL_ROOT_PASSWORD</code>, or <code>MYSQL_ALLOW_EMPTY_PASSWORD</code> / <code>MYSQL_RANDOM_ROOT_PASSWORD</code>) → <code>1/1 Running</code>. Better still: put the password in a <b>Secret</b> (next module).</div>
 <div class="lab" id="lab-trouble">
   <div class="lab-title">Symptom → likely cause</div>
   <div id="trouble-game"></div>

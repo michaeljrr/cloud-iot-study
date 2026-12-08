@@ -119,6 +119,31 @@ Compensate: R_B/k̂ = 80 ns, D_B/k̂ = 95.24 ns → ToF = (R_A − D_B/k̂)/2 = 
 DS-TWR from local readings (asymmetric formula): ToF = (R_A·R_B − D_A·D_B) / (R_A + R_B + D_A + D_B)
                                        = (115.24·84 − 60·100) / 359.24 = 10.24 ns → 3.07 m</div>
 <p>The anchor sends a <b>timing report</b> (its D_B = 100 and R_B = 84) after receiving the final, so the <b>device</b> can compute the range.</p>
+<p>Full slide timeline (anchor starts 500 ns ahead and runs 5% fast; the device waits 60 ns before the final):</p>
+<div class="table-wrap"><table>
+<tr><th>Event</th><th>Device clock</th><th>Anchor clock</th><th>Physical (common) time</th></tr>
+<tr><td>Poll sent</td><td>1 000</td><td>(1 500)</td><td>1 000</td></tr>
+<tr><td>Poll received</td><td></td><td>1 510.5</td><td>1 010</td></tr>
+<tr><td>Reply sent</td><td></td><td>1 610.5</td><td>1 105.24</td></tr>
+<tr><td>Reply received</td><td>1 115.24</td><td></td><td>1 115.24</td></tr>
+<tr><td>Final sent</td><td>1 175.24</td><td></td><td>1 175.24</td></tr>
+<tr><td>Final received</td><td></td><td>1 694.5</td><td>1 185.24</td></tr>
+</table></div>
+<div class="table-wrap"><table>
+<tr><th>Interval</th><th>Measured (ns)</th><th>Actual (ns)</th></tr>
+<tr><td>R_A device round trip</td><td>115.24</td><td>115.24</td></tr>
+<tr><td>D_A device reply delay</td><td>60</td><td>60</td></tr>
+<tr><td>D_B anchor reply delay</td><td>100</td><td>95.24</td></tr>
+<tr><td>R_B anchor round trip</td><td>84</td><td>80</td></tr>
+</table></div>
+<p class="small">The 500 ns offset cancels inside every anchor interval, but the faster clock still makes each anchor interval 5% too long. Both poll-to-final spans are 175.24 ns of physical time (115.24 + 60 on the device; 100 + 84 = 184 on the anchor), which is why their ratio gives k̂ = 1.05.</p>
+<div class="table-wrap"><table>
+<tr><th>Method (same 3 m link, anchor 5% fast)</th><th>Estimated ToF</th><th>Estimated range</th></tr>
+<tr><td>Uncorrected single-sided</td><td>7.62 ns</td><td>2.29 m</td></tr>
+<tr><td>Double-sided with local readings</td><td>10.24 ns</td><td>3.07 m</td></tr>
+<tr><td>Double-sided with rate compensation</td><td>10.00 ns</td><td>3.00 m</td></tr>
+</table></div>
+<p><b>From ranges to position:</b> repeat the compensated exchange with each anchor, then use the corrected ranges and the known anchor positions for <b>multilateration</b> (the LS/WLS methods on the <a href="localisation.html">Localisation page</a>).</p>
 <div class="table-wrap"><table>
 <tr><th>Method</th><th>Packets / timing used</th><th>When it helps</th></tr>
 <tr><td>One-way</td><td>One send time + one receive time</td><td>Clocks synchronised or offset known</td></tr>

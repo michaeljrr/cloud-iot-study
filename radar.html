@@ -81,7 +81,9 @@ Beat (transmit − echo): f_b = S·τ − f_D = 2·S·R / c − 2v/λ
 <h3 class="toc-item">Detection &amp; angle</h3>
 <ul>
 <li><b>Range–velocity map</b>: echo power (dB) over range and relative velocity. Near zero velocity = stationary returns (walls, clutter). Nonzero = movers. Two targets at the same range but different velocities separate.</li>
+<li><b>Where the relative phase comes from</b> (L14): the echo's initial phase relative to the transmit wave is set by the travel time (which shifts the echo's radio cycles) plus fixed shifts from the reflection and receiver processing. Only the <i>change</i> of phase between pulses matters for Doppler, so the fixed part cancels in the slope.</li>
 <li><b>Peak detection</b>: a local maximum (stronger than neighbouring cells) above the threshold. <b>False detection</b> = accepted noise or clutter. <b>Missed detection</b> = rejected target echo.</li>
+<li><b>Slide reading</b>: A at ≈2 m, velocity ≈0 → stationary return. B at ≈4.2 m, ≈+0.6 m/s → moving target candidate (approaching). A third target C at B's range but a different velocity still separates on the map. Range alone does not give position: you also need the arrival angle.</li>
 <li><b>Angle</b>: scan beam directions or use array phase differences. Beamforming (same as AoA in L12) picks the angle with the largest combined power. Range + angle → position.</li>
 </ul>
 <div class="lab" id="lab-rv">
@@ -168,6 +170,14 @@ Doppler resolution Δf_D = 1/T_obs      Velocity resolution  Δv = λ / (2·T_ob
 </table></div>
 <ul>
 <li><b>Waveform</b> = the transmitted signal over time (amplitude, frequency, phase). A <b>communication waveform</b> such as <b>QPSK</b> uses one of 4 phases to carry 2 bits per symbol. A <b>sensing waveform</b> such as a <b>chirp</b> uses a wide bandwidth to separate close echoes. A <b>joint waveform</b> must let the user recover the data and the sensing receiver match echoes at the correct delay, under shared bandwidth, time and power limits.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Joint waveform design choice</th><th>For communication</th><th>For sensing</th></tr>
+<tr><td>Signal patterns</td><td>Keep the data values distinguishable</td><td>Give a clear match at the correct delay</td></tr>
+<tr><td>Timing</td><td>Support the needed data throughput</td><td>Separate echoes and update target motion often enough</td></tr>
+<tr><td>Direction</td><td>Deliver a usable signal to the user</td><td>Obtain usable echoes from the target</td></tr>
+</table></div>
+<ul>
 <li><b>Shared illumination</b>: sensing only works where the data signal reaches. A link can succeed while the target is <b>weakly illuminated</b>, so user and sensing directions must be planned together.</li>
 </ul>
 
