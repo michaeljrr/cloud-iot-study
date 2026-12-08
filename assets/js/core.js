@@ -539,6 +539,7 @@
 
   window.CIOT = { PAGES, TOPIC_IDS, store, $, $$, h, s, fmt, fmtSI, rand, randint, choice, shuffle, gauss, mulberry32, seededGauss, linfit, toBin, hex2, cssVar, color, plot, wave, heatmap, onRender, remember, num, bind, matchGame, C: 3e8 };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildChrome);
-  else buildChrome();
+  // core.js is loaded after </main>, so the content is already parsed: build the chrome now to avoid a flash of unstyled layout
+  if (document.querySelector('main')) buildChrome();
+  else document.addEventListener('DOMContentLoaded', buildChrome);
 })();

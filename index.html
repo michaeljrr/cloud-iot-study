@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloud IoT Revision</title>
 <link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("ciot.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
 .hero { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
-.countdown { text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; }
+.countdown { width: 210px; min-height: 104px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; }
 .countdown .n { font-size: 2.4rem; font-weight: 800; line-height: 1; }
 .topic-card .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 .topic-card .done { color: var(--good); font-weight: 600; font-size: .8rem; }
 .plan td:first-child { white-space: nowrap; }
 .plan tr.today { background: var(--accent-soft); }
-@media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+#home-stats { min-height: 76px; }
+@media (max-width: 640px) { .hero { grid-template-columns: 1fr; } .countdown { width: auto; } }
 </style>
 </head>
 <body data-page="home">
