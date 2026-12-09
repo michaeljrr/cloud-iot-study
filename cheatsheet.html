@@ -14,7 +14,13 @@
 .cheat li { margin: 2px 0; font-size: .88rem; }
 .cheat code, .cheat .m { font-family: var(--mono); font-size: .84rem; }
 .cheat .lec { color: var(--muted); font-weight: 400; font-size: .78rem; }
+.gloss { columns: 3 230px; column-gap: 18px; margin: 0; }
+.gloss > div { break-inside: avoid; padding: 3px 0; border-bottom: 1px solid var(--border); font-size: .88rem; }
+.gloss dt { display: inline; font-weight: 700; color: var(--heading); margin-right: .4em; }
+.gloss dd { display: inline; margin: 0; color: var(--text); }
 @media print {
+  .gloss { columns: 3; font-size: 7.5pt; }
+  .gloss > div { padding: 0; font-size: 7.5pt; }
   .cheat { columns: 3; column-gap: 10px; font-size: 8.5pt; }
   .cheat section { padding: 5px 7px; margin-bottom: 6px; border-radius: 4px; }
   .cheat li { font-size: 8pt; margin: 0; }
@@ -194,6 +200,179 @@
 </ul></section>
 
 </div>
+
+<h2>Short forms</h2>
+<p class="no-print">Every abbreviation used on this site and the A4 sheet, spelled out (156 entries). Type to filter.</p>
+<p class="no-print"><input type="text" id="gloss-filter" placeholder="Filter, e.g. TWR or acknowledge" style="max-width:340px" autocomplete="off"></p>
+<dl class="gloss no-math" id="gloss">
+  <div><dt>ACK</dt><dd>acknowledge</dd></div>
+  <div><dt>ADC</dt><dd>analog-to-digital converter</dd></div>
+  <div><dt>ADV_IND</dt><dd>connectable advertising packet</dd></div>
+  <div><dt>AFH</dt><dd>adaptive frequency hopping</dd></div>
+  <div><dt>ALOHA</dt><dd>random-access scheme (slotted = fixed reply slots)</dd></div>
+  <div><dt>AoA</dt><dd>angle of arrival</dd></div>
+  <div><dt>API</dt><dd>application programming interface</dd></div>
+  <div><dt>ATT</dt><dd>attribute protocol</dd></div>
+  <div><dt>AWGN</dt><dd>additive white Gaussian noise</dd></div>
+  <div><dt>AWS</dt><dd>Amazon Web Services</dd></div>
+  <div><dt>BLE</dt><dd>Bluetooth Low Energy</dd></div>
+  <div><dt>BPSK / QPSK</dt><dd>binary / quadrature phase-shift keying</dd></div>
+  <div><dt>BR / EDR</dt><dd>basic rate / enhanced data rate (Classic BT)</dd></div>
+  <div><dt>CAN</dt><dd>controller area network</dd></div>
+  <div><dt>CCCD</dt><dd>client characteristic configuration descriptor</dd></div>
+  <div><dt>CFO</dt><dd>carrier frequency offset</dd></div>
+  <div><dt>CFS</dt><dd>completely fair scheduler (Linux)</dd></div>
+  <div><dt>CID</dt><dd>channel ID</dd></div>
+  <div><dt>CNCF</dt><dd>Cloud Native Computing Foundation</dd></div>
+  <div><dt>CoAP</dt><dd>Constrained Application Protocol</dd></div>
+  <div><dt>CoAPS</dt><dd>CoAP over DTLS (secure CoAP, port 5684)</dd></div>
+  <div><dt>CONNACK / SUBACK</dt><dd>MQTT connect / subscribe acknowledge</dd></div>
+  <div><dt>CONNECT_REQ</dt><dd>connection request</dd></div>
+  <div><dt>CON / NON / RST</dt><dd>confirmable / non-confirmable / reset</dd></div>
+  <div><dt>CoW</dt><dd>copy-on-write</dd></div>
+  <div><dt>CPOL / CPHA</dt><dd>clock polarity / phase</dd></div>
+  <div><dt>CPU / RAM</dt><dd>central processing unit / random-access memory</dd></div>
+  <div><dt>CS</dt><dd>chip select</dd></div>
+  <div><dt>CW</dt><dd>continuous wave</dd></div>
+  <div><dt>DNS / CNAME</dt><dd>domain name system / canonical-name record</dd></div>
+  <div><dt>DoF</dt><dd>degrees of freedom</dd></div>
+  <div><dt>DUP</dt><dd>duplicate flag</dd></div>
+  <div><dt>EPC Gen2</dt><dd>electronic product code, Class-1 Generation-2</dd></div>
+  <div><dt>etcd</dt><dd>distributed key-value (KV) store</dd></div>
+  <div><dt>ETX / ETT</dt><dd>expected transmission count / time</dd></div>
+  <div><dt>FedAvg</dt><dd>federated averaging</dd></div>
+  <div><dt>FFT</dt><dd>fast Fourier transform</dd></div>
+  <div><dt>FL / FD / SL</dt><dd>federated learning / federated distillation / split learning</dd></div>
+  <div><dt>FMCW</dt><dd>frequency-modulated continuous wave</dd></div>
+  <div><dt>FP32 / INT8</dt><dd>32-bit float / 8-bit integer</dd></div>
+  <div><dt>FP / FN</dt><dd>false positive / false negative</dd></div>
+  <div><dt>FS</dt><dd>file system</dd></div>
+  <div><dt>FSK / GFSK</dt><dd>frequency-shift keying / Gaussian FSK</dd></div>
+  <div><dt>GATT / GAP</dt><dd>generic attribute / generic access profile</dd></div>
+  <div><dt>GDOP</dt><dd>geometric dilution of precision</dd></div>
+  <div><dt>GPS</dt><dd>Global Positioning System</dd></div>
+  <div><dt>GSMA</dt><dd>GSM Association (mobile operators)</dd></div>
+  <div><dt>HBM</dt><dd>high-bandwidth memory</dd></div>
+  <div><dt>HCI</dt><dd>host controller interface</dd></div>
+  <div><dt>HPA</dt><dd>horizontal pod autoscaler</dd></div>
+  <div><dt>HPF / LPF</dt><dd>high- / low-pass filter</dd></div>
+  <div><dt>HRP</dt><dd>high-rate pulse repetition (UWB PHY)</dd></div>
+  <div><dt>HTTP</dt><dd>hypertext transfer protocol</dd></div>
+  <div><dt>HW1</dt><dd>Homework 1 (worked solutions in the course files)</dd></div>
+  <div><dt>I²C</dt><dd>inter-integrated circuit</dd></div>
+  <div><dt>IDC</dt><dd>International Data Corporation</dd></div>
+  <div><dt>IEEE</dt><dd>Institute of Electrical and Electronics Engineers</dd></div>
+  <div><dt>IFF</dt><dd>identification friend or foe</dd></div>
+  <div><dt>IID</dt><dd>independent and identically distributed</dd></div>
+  <div><dt>IMU</dt><dd>inertial measurement unit</dd></div>
+  <div><dt>IoT</dt><dd>Internet of Things</dd></div>
+  <div><dt>IPC</dt><dd>inter-process communication</dd></div>
+  <div><dt>ISAC</dt><dd>integrated sensing and communication</dd></div>
+  <div><dt>ISM</dt><dd>industrial, scientific and medical band</dd></div>
+  <div><dt>K8s</dt><dd>Kubernetes (8 letters between K and s)</dd></div>
+  <div><dt>KD</dt><dd>knowledge distillation</dd></div>
+  <div><dt>kNN</dt><dd>k-nearest neighbours</dd></div>
+  <div><dt>L2CAP</dt><dd>logical link control and adaptation protocol</dd></div>
+  <div><dt>LB</dt><dd>load balancer</dd></div>
+  <div><dt>LF / HF / UHF</dt><dd>low / high / ultra-high frequency</dd></div>
+  <div><dt>LiteRT</dt><dd>Google's on-device runtime (ex-TensorFlow Lite)</dd></div>
+  <div><dt>LoRa / CSS</dt><dd>long range / chirp spread spectrum</dd></div>
+  <div><dt>LoS / NLoS</dt><dd>line of sight / non-line of sight</dd></div>
+  <div><dt>LS</dt><dd>least squares</dd></div>
+  <div><dt>LSB / MSB</dt><dd>least / most significant bit</dd></div>
+  <div><dt>LWT</dt><dd>last will and testament</dd></div>
+  <div><dt>MAC</dt><dd>multiply-accumulate operation</dd></div>
+  <div><dt>MCU / MPU</dt><dd>microcontroller / microprocessor unit</dd></div>
+  <div><dt>MID</dt><dd>message ID</dd></div>
+  <div><dt>MIMO</dt><dd>multiple-input multiple-output</dd></div>
+  <div><dt>MIPS</dt><dd>million instructions per second</dd></div>
+  <div><dt>ML / NLL</dt><dd>maximum likelihood / negative log-likelihood</dd></div>
+  <div><dt>MMU</dt><dd>memory management unit</dd></div>
+  <div><dt>MOSI / MISO</dt><dd>master out slave in / master in slave out</dd></div>
+  <div><dt>MQTT</dt><dd>MQ Telemetry Transport</dd></div>
+  <div><dt>MUSIC</dt><dd>multiple signal classification</dd></div>
+  <div><dt>NAT</dt><dd>network address translation</dd></div>
+  <div><dt>NB-IoT / LTE-M</dt><dd>narrowband IoT / LTE (Long Term Evolution) for machines</dd></div>
+  <div><dt>OASIS</dt><dd>Organization for the Advancement of Structured Information Standards</dd></div>
+  <div><dt>OCI</dt><dd>Open Container Initiative</dd></div>
+  <div><dt>OFDM</dt><dd>orthogonal frequency-division multiplexing</dd></div>
+  <div><dt>OOK</dt><dd>on-off keying</dd></div>
+  <div><dt>OOM</dt><dd>out of memory</dd></div>
+  <div><dt>OTA</dt><dd>over-the-air (firmware update)</dd></div>
+  <div><dt>PHR</dt><dd>PHY header</dd></div>
+  <div><dt>PHY / LL</dt><dd>physical layer / link layer</dd></div>
+  <div><dt>PID / NET / MNT</dt><dd>process-ID / network / mount namespaces</dd></div>
+  <div><dt>PINGREQ / PINGRESP</dt><dd>MQTT keep-alive ping request / response</dd></div>
+  <div><dt>PM</dt><dd>power mode</dd></div>
+  <div><dt>PM1 / PM2 / PM3</dt><dd>CC2541 power modes 1–3 (deeper sleep, lower current)</dd></div>
+  <div><dt>PSK</dt><dd>phase-shift keying</dd></div>
+  <div><dt>PSRAM</dt><dd>pseudo-static RAM</dd></div>
+  <div><dt>PUBACK / PUBREC / PUBREL / PUBCOMP</dt><dd>MQTT publish acknowledge / received / release / complete</dd></div>
+  <div><dt>PV / PVC</dt><dd>persistent volume / persistent volume claim</dd></div>
+  <div><dt>PWM</dt><dd>pulse-width modulation</dd></div>
+  <div><dt>QAM</dt><dd>quadrature amplitude modulation</dd></div>
+  <div><dt>QAT</dt><dd>quantization-aware training</dd></div>
+  <div><dt>QoS</dt><dd>quality of service</dd></div>
+  <div><dt>REST</dt><dd>representational state transfer</dd></div>
+  <div><dt>RFID</dt><dd>radio-frequency identification</dd></div>
+  <div><dt>RISC / CISC</dt><dd>reduced / complex instruction set computer</dd></div>
+  <div><dt>RN16</dt><dd>16-bit random number</dd></div>
+  <div><dt>ROM</dt><dd>read-only memory</dd></div>
+  <div><dt>RSSI</dt><dd>received signal strength indicator</dd></div>
+  <div><dt>RTC</dt><dd>real-time clock</dd></div>
+  <div><dt>RTOS</dt><dd>real-time operating system</dd></div>
+  <div><dt>RWO / ROX / RWX / RWOP</dt><dd>ReadWriteOnce / ReadOnlyMany / ReadWriteMany / ReadWriteOncePod</dd></div>
+  <div><dt>SCADA</dt><dd>supervisory control and data acquisition</dd></div>
+  <div><dt>SCLK</dt><dd>serial clock</dd></div>
+  <div><dt>SDA / SCL</dt><dd>serial data / serial clock</dd></div>
+  <div><dt>SDO / SDI</dt><dd>serial data out / in</dd></div>
+  <div><dt>SF / BW</dt><dd>spreading factor / bandwidth</dd></div>
+  <div><dt>SFD</dt><dd>start-of-frame delimiter</dd></div>
+  <div><dt>SG</dt><dd>Singapore</dd></div>
+  <div><dt>SHR</dt><dd>synchronisation header</dd></div>
+  <div><dt>SMP</dt><dd>security manager protocol</dd></div>
+  <div><dt>SNR</dt><dd>signal-to-noise ratio</dd></div>
+  <div><dt>SoC / SoM</dt><dd>system on chip / on module</dd></div>
+  <div><dt>SOF</dt><dd>start of frame</dd></div>
+  <div><dt>SP1</dt><dd>STS packet configuration 1 (UWB frame with STS)</dd></div>
+  <div><dt>SPI</dt><dd>serial peripheral interface</dd></div>
+  <div><dt>SPOF</dt><dd>single point of failure</dd></div>
+  <div><dt>SRAM / DRAM</dt><dd>static / dynamic RAM</dd></div>
+  <div><dt>SS- / DS-TWR</dt><dd>single- / double-sided two-way ranging</dd></div>
+  <div><dt>STK / LTK</dt><dd>short-term / long-term key</dd></div>
+  <div><dt>STS</dt><dd>scrambled timestamp sequence</dd></div>
+  <div><dt>TCP / UDP</dt><dd>transmission control / user datagram protocol</dd></div>
+  <div><dt>TDM</dt><dd>time-division multiplexing</dd></div>
+  <div><dt>TDoA</dt><dd>time difference of arrival</dd></div>
+  <div><dt>TEE</dt><dd>trusted execution environment</dd></div>
+  <div><dt>TinyML</dt><dd>machine learning on microcontrollers</dd></div>
+  <div><dt>TKL</dt><dd>token length</dd></div>
+  <div><dt>TLS / DTLS</dt><dd>transport layer security / datagram TLS (over UDP)</dd></div>
+  <div><dt>ToF / ToA</dt><dd>time of flight / time of arrival</dd></div>
+  <div><dt>TTL</dt><dd>time to live</dd></div>
+  <div><dt>UART</dt><dd>universal asynchronous receiver-transmitter</dd></div>
+  <div><dt>UFm</dt><dd>ultra-fast mode</dd></div>
+  <div><dt>URI</dt><dd>uniform resource identifier</dd></div>
+  <div><dt>UTS</dt><dd>UNIX time-sharing (hostname)</dd></div>
+  <div><dt>UUID</dt><dd>universally unique identifier</dd></div>
+  <div><dt>UWB</dt><dd>ultra-wideband</dd></div>
+  <div><dt>VIP</dt><dd>virtual IP</dd></div>
+  <div><dt>VM</dt><dd>virtual machine</dd></div>
+  <div><dt>WPAN / WLAN / WNAN / WWAN</dt><dd>wireless personal / local / neighbourhood / wide area network</dd></div>
+  <div><dt>X.509</dt><dd>standard format for public-key certificates</dd></div>
+  <div><dt>YAML</dt><dd>YAML Ain't Markup Language</dd></div>
+</dl>
+<p class="muted no-print" id="gloss-none" hidden>No match.</p>
+<script>
+(function () {
+  var box = document.getElementById('gloss-filter'), rows = document.querySelectorAll('#gloss > div'), none = document.getElementById('gloss-none');
+  box.addEventListener('input', function () {
+    var q = box.value.trim().toLowerCase(), shown = 0;
+    rows.forEach(function (r) { var hit = !q || r.textContent.toLowerCase().indexOf(q) >= 0; r.hidden = !hit; if (hit) shown++; });
+    none.hidden = shown > 0;
+  });
+})();
+</script>
 
 </article></div></main>
 <script src="assets/js/core.js"></script>
