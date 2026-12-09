@@ -28,7 +28,8 @@
 
 <h1>Formula sheet</h1>
 <p class="lead">Everything numeric from L2–L20 plus the Dell Kubernetes guide on one page. Print with Ctrl/Cmd + P: it reflows into three columns on A4. Items marked <span class="badge-extra">Extra</span> are not from the slides.</p>
-<p class="no-print"><button class="btn" onclick="window.print()">Print / save as PDF</button></p>
+<p class="no-print"><a class="btn" href="assets/pdf/cheatsheet-a4.pdf" download="50.046 cheat sheet A4.pdf">Download 2-page A4 exam sheet (PDF)</a> <button class="btn secondary" onclick="window.print()">Print this page</button></p>
+<div class="callout tip no-print"><p><b>The A4 exam sheet</b> is a denser, double-sided version of everything on this site: L1–L20 plus Kubernetes on one A4 sheet printed on both sides, with diagrams, worked numbers, common traps and a glossary of every short form. Print it at 100% ("Actual size"), double-sided, flipping on the long edge.</p></div>
 
 <h2>Sheet</h2>
 <div class="cheat">
@@ -52,9 +53,9 @@
 <li>Precision = spread. Accuracy = mean vs truth.</li>
 <li>Gyro angle θ[k] = θ[k−1] + ω[k]·Δt. Bias b → drift b·t. HW1: 1 rev/10 s = <b>36 °/s</b>, +10 bias → slope <b>46 °/s</b>, 460° at 10 s.</li>
 <li>Accel angle θ = atan2(a_x, a_y). No drift, noisy.</li>
-<li>Averaging N samples: σ → <b>σ/√N</b>.</li>
+<li>Averaging N samples: σ → <b><span class="fr"><span>σ</span><span>√N</span></span></b>.</li>
 <li>Complementary: <b>θ = α(θ + ω·Δt) + (1−α)·θ_acc</b> (α ≈ 0.98).</li>
-<li>1-D Kalman: K = P⁻/(P⁻ + R), α ≡ 1 − K∞ <span class="badge-extra">Extra</span></li>
+<li>1-D Kalman: K = <span class="fr"><span>P⁻</span><span>P⁻ + R</span></span>, α ≡ 1 − K∞ <span class="badge-extra">Extra</span></li>
 </ul></section>
 
 <section><h3>IoT framework <span class="lec">L5</span></h3><ul>
@@ -79,7 +80,7 @@
 <li>Cache: a change at step k rebuilds k…end. Copy deps first, source last.</li>
 <li>States: created → running ⇄ paused → stopped → removed. run = create + start. exec = new process. attach = PID 1.</li>
 <li><code>-m X --memory-swap Y</code>: total RAM + swap = Y. Over Y → OOM-kill (e.g. 200M/300M: 280 MB runs, 310 MB OOM).</li>
-<li>CPU shares (default 1024): fraction = own / Σ busy, only under contention. <code>--cpus</code> = hard cap.</li>
+<li>CPU shares (default 1024): fraction = <span class="fr"><span>own</span><span>Σ busy</span></span>, only under contention. <code>--cpus</code> = hard cap.</li>
 <li><b>cgroups</b> = how much (CPU, mem, blkio). <b>Namespaces</b> = what you see (PID, NET, MNT, UTS, IPC, USER).</li>
 </ul></section>
 
@@ -96,33 +97,33 @@
 
 <section><h3>Localisation <span class="lec">L11–L12</span></h3><ul>
 <li>Entropy <b>H = −Σ p log₂ p</b>. N equiprobable → log₂ N bits.</li>
-<li>RSSI(d) = P₀ − 10n·log₁₀(d/d₀) → <b>d = d₀·10^((P₀ − RSSI)/10n)</b>.</li>
+<li>RSSI(d) = P₀ − 10n·log₁₀<span class="fr"><span>d</span><span>d₀</span></span> → <b>d = d₀·10^((P₀ − RSSI)/10n)</b>.</li>
 <li>ToF d = c·t (1 ns ≈ 0.3 m, 1 µs ≈ 300 m). GPS: 4 unknowns (x, y, z, clock).</li>
 <li>TDoA: d_A − d_B = c·Δt → hyperbola (foci = beacons).</li>
 <li>AoA: <b>ψ = 2π d sin θ / λ</b>, a(θ) = [1, e^(−jψ), …]. d ≤ λ/2 → unambiguous. Beamform = argmax |aᴴx|².</li>
 <li>LS: p̂ = argmin Σ(zᵢ − ‖p − aᵢ‖)². Gauss–Newton p ← p + (JᵀJ)⁻¹Jᵀr.</li>
-<li>Gaussian ML ≡ <b>weighted LS</b>, weights 1/σᵢ². NLL = ½Σ((zᵢ − hᵢ)/σᵢ)².</li>
+<li>Gaussian ML ≡ <b>weighted LS</b>, weights 1/σᵢ². NLL = ½Σ(<span class="fr"><span>zᵢ − hᵢ</span><span>σᵢ</span></span>)².</li>
 <li>Particle filter: predict → weight (likelihood) → resample.</li>
 </ul></section>
 
 <section><h3>UWB <span class="lec">L13</span></h3><ul>
 <li>Correlation C[k] = Σ p[n]·r[n + k]. Take the <b>first</b> peak ≥ threshold.</li>
 <li>Resolution 1/B: 500 MHz → 2 ns ≈ 0.6 m path.</li>
-<li>SS-TWR: <b>ToF = (R_A − D_B)/2</b>. Rate error e → error ≈ e·D_B/2.</li>
-<li>DS-TWR: <b>ToF = (R_A R_B − D_A D_B)/(R_A + R_B + D_A + D_B)</b>.</li>
-<li>k̂ = (D_B + R_B)/(R_A + D_A), ToF ≈ (R_A − D_B/k̂)/2. The offset never matters, only the rate.</li>
+<li>SS-TWR: <b>ToF = <span class="fr"><span>R_A − D_B</span><span>2</span></span></b>. Rate error e → error ≈ e·D_B/2.</li>
+<li>DS-TWR: <b>ToF = <span class="fr"><span>R_A R_B − D_A D_B</span><span>R_A + R_B + D_A + D_B</span></span></b>.</li>
+<li>k̂ = <span class="fr"><span>D_B + R_B</span><span>R_A + D_A</span></span>, ToF ≈ <span class="fr"><span>R_A − D_B/k̂</span><span>2</span></span>. The offset never matters, only the rate.</li>
 <li>HRP SP1: SHR (SYNC + SFD) + STS + PHR + payload.</li>
 </ul></section>
 
 <section><h3>Radar &amp; ISAC <span class="lec">L14–L15</span></h3><ul>
-<li><b>R = cτ/2</b>. λ = c/f (77 GHz → 3.9 mm, 24 GHz → 12.5 mm).</li>
-<li>Doppler monostatic <b>f_D = 2v/λ</b>. Bistatic (v_T + v_R)/λ. Phase slope = 2πf_D.</li>
-<li>FMCW: S = B/T_c, <b>f_b = Sτ − f_D = 2SR/c − 2v/λ</b>.</li>
-<li><b>ΔR = c/2B</b>, Δτ = 1/B. <b>Δv = λ/2T</b>, Δf = 1/T.</li>
+<li><b>R = <span class="fr"><span>cτ</span><span>2</span></span></b>. λ = c/f (77 GHz → 3.9 mm, 24 GHz → 12.5 mm).</li>
+<li>Doppler monostatic <b>f_D = <span class="fr"><span>2v</span><span>λ</span></span></b>. Bistatic <span class="fr"><span>v_T + v_R</span><span>λ</span></span>. Phase slope = 2πf_D.</li>
+<li>FMCW: S = <span class="fr"><span>B</span><span>T_c</span></span>, <b>f_b = Sτ − f_D = <span class="fr"><span>2SR</span><span>c</span></span> − <span class="fr"><span>2v</span><span>λ</span></span></b>.</li>
+<li><b>ΔR = <span class="fr"><span>c</span><span>2B</span></span></b>, Δτ = 1/B. <b>Δv = <span class="fr"><span>λ</span><span>2T</span></span></b>, Δf = 1/T.</li>
 <li>Monostatic: leakage. Bistatic: sync.</li>
-<li>ISAC TDM: rate (1−ρ)B·log₂(1 + SNR). Δv = λ/(2ρT).</li>
+<li>ISAC TDM: rate (1−ρ)B·log₂(1 + SNR). Δv = <span class="fr"><span>λ</span><span>2ρT</span></span>.</li>
 <li>Beam search −81…95%. 5/64 radar shortlist 93.5%. Blockage prediction at 60 GHz &gt;90% for ~1 s.</li>
-<li>Radar eq. P_r ∝ 1/R⁴. v_max = λ/(4T_c) <span class="badge-extra">Extra</span></li>
+<li>Radar eq. P_r ∝ 1/R⁴. v_max = <span class="fr"><span>λ</span><span>4T_c</span></span> <span class="badge-extra">Extra</span></li>
 </ul></section>
 
 <section><h3>Spectrum &amp; BLE <span class="lec">L16</span></h3><ul>
@@ -134,7 +135,7 @@
 <li>Hop: <b>(f + hop) mod 37</b>, e.g. (35 + 5) mod 37 = 3. AFH skips bad channels.</li>
 <li>Classic: 1 MHz spacing, BR 1 Mb/s GFSK, EDR 2/3 Mb/s PSK, Class 1 100 mW.</li>
 <li>Conn. interval <b>7.5 ms – 4 s, 1.25 ms steps</b>. CC2541 PM1 270 µA, PM2 1 µA, PM3 0.5 µA.</li>
-<li><b>I_avg = (I_a t_a + I_s (T − t_a))/T</b>. Life = mAh / I_avg.</li>
+<li><b>I_avg = <span class="fr"><span>I_a t_a + I_s (T − t_a)</span><span>T</span></span></b>. Life = <span class="fr"><span>mAh</span><span>I_avg</span></span>.</li>
 </ul></section>
 
 <section><h3>BLE host <span class="lec">L17</span></h3><ul>
@@ -149,8 +150,8 @@
 <li>Managed flooding: TTL −1 per relay, drop duplicates.</li>
 <li>Throughput on a shared channel ≈ <b>1/hops</b>.</li>
 <li>Bottleneck = min dᵢ. End-to-end = ∏ dᵢ.</li>
-<li><b>ETX = 1/(d_f d_r)</b>, route = Σ. Throughput ≈ 1/ETX.</li>
-<li><b>ETT = ETX · S/B</b>, route = Σ (bits ÷ Mb/s = µs).</li>
+<li><b>ETX = <span class="fr"><span>1</span><span>d_f d_r</span></span></b>, route = Σ. Throughput ≈ 1/ETX.</li>
+<li><b>ETT = ETX · <span class="fr"><span>S</span><span>B</span></span></b>, route = Σ (bits ÷ Mb/s = µs).</li>
 <li>A–B–C (2 Mb/s 100%, 5 Mb/s 50%): ETX <b>3.00</b>, ETT <b>144 µs</b>. A–D–C (4 Mb/s 51%, 20 Mb/s 51%): ETX <b>3.92</b>, ETT <b>94.1 µs</b>.</li>
 <li>Dijkstra slide: S–B–C–D = 4 &lt; S–A–D = 5.</li>
 </ul></section>
@@ -161,7 +162,7 @@
 <li>LF/HF reply = <b>load modulation</b> (mutual inductance, reader current). UHF = <b>backscatter</b> (two reflection levels, reader sends CW).</li>
 <li>Query tree: collision at p → query p0, p1. 0100/0111/1010 → 6 queries.</li>
 <li>Gen2: Query(Q) → <b>K = 2^Q</b> slots; RN16 → ACK(RN16) → EPC; QueryRep next slot.</li>
-<li><b>E = N·p·(1−p)^(N−1)</b>, p = 1/K. Max at <b>K = N</b>: E = (1−1/N)^(N−1) → <b>1/e ≈ 36.8%</b>. N = 2: 50%, N = 4: 42.2%.</li>
+<li><b>E = N·p·(1−p)^(N−1)</b>, p = <span class="fr"><span>1</span><span>K</span></span>. Max at <b>K = N</b>: E = (1 − <span class="fr"><span>1</span><span>N</span></span>)^(N−1) → <b>1/e ≈ 36.8%</b>. N = 2: 50%, N = 4: 42.2%.</li>
 <li>Caraoke: CFO = f_tag − f_reader. FFT peaks ≈ number of tags (close CFOs merge).</li>
 </ul></section>
 
@@ -170,7 +171,7 @@
 <li>Dense layer ops = outputs × inputs: 64 × 150 = <b>9,600</b>.</li>
 <li><b>Time (h) ≈ battery Wh ÷ average W</b>. PineTime 3.8 V × 175 mAh ≈ 0.665 Wh. Target ≈ 1 mW → ~28 days.</li>
 <li>Pi Pico 2 W 520 kB SRAM / 4 MB flash. PineTime nRF52832 64 kB RAM / 512 kB flash.</li>
-<li>int8: <b>scale = a/127</b> (a = max|w|), code = round(w/scale). 0.063 @ 0.01 → 6 → 0.060, error 0.003.</li>
+<li>int8: <b>scale = <span class="fr"><span>a</span><span>127</span></span></b> (a = max|w|), code = round(w/scale). 0.063 @ 0.01 → 6 → 0.060, error 0.003.</li>
 <li>Size: FP32 4 B/weight, int8 1 B. 100k weights: 400 kB → 100 kB.</li>
 <li>Prune |w| &lt; 0.05: 4 of 8 zero, array still 8 long. Structured: 3×4 = 12 → 2×4 = 8 weights.</li>
 <li>KD: <b>w ← w − η∇(L_label + λ·L_distill)</b>. Hard 100/0/0 vs soft 80/15/5.</li>
@@ -178,7 +179,7 @@
 </ul></section>
 
 <section><h3>Learning across devices <span class="lec">L20</span></h3><ul>
-<li><b>FedAvg</b>: w = Σ (n_k/n)·w_k. 20 vs 80 windows → 20% / 80%.</li>
+<li><b>FedAvg</b>: w = Σ <span class="fr"><span>n_k</span><span>n</span></span>·w_k. 20 vs 80 windows → 20% / 80%.</li>
 <li>FL sends weights after several local steps. FD sends per-class score summaries. SL sends cut activations ↑ and gradients ↓ every minibatch.</li>
 <li>FD teacher: A (10, 80, 10) + B (20, 70, 10) → (15, 75, 10).</li>
 <li>FL size ∝ #params. SL size ∝ activation size × batch size.</li>

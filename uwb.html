@@ -108,16 +108,16 @@
 <p>Measure intervals on <b>one clock each</b>, so each clock's fixed offset cancels within its own interval.</p>
 <div class="formula">Device: R_A = t_rx,reply − t_tx,poll        (round trip, device clock)
 Anchor: D_B = t_tx,reply − t_rx,poll        (reply delay, anchor clock)
-ToF = (R_A − D_B) / 2
+ToF = <span class="fr"><span>R_A − D_B</span><span>2</span></span>
 <span class="note">Slide: R_A = 1120 − 1000 = 120 ns; D_B = 1610 − 1510 = 100 ns → (120 − 100)/2 = 10 ns → 3 m</span></div>
 <h3 class="toc-item">Clock-rate error</h3>
 <p>A <b>faster</b> anchor clock counts more ticks for the same physical interval (5% fast → 100 ns reads as 105 ns). If it waits “100 ns” on its own clock, that is only <b>95.24 ns</b> of physical time. The device then measures R_A = 10 + 95.24 + 10 = 115.24 ns, and SS-TWR without correction gives (115.24 − 100)/2 = <b>7.62 ns → 2.29 m</b> (wrong). With a known rate ratio k: ToF = (R_A − D_B/k)/2 = (115.24 − 95.24)/2 = 10 ns.</p>
 <h3 class="toc-item">Double-sided TWR (DS-TWR)</h3>
 <p>Add a third packet, the <b>final</b>. The device waits D_A and sends it, which gives the anchor its own round trip R_B. Then both radios have timed <b>equal physical spans</b> (poll → final), so the clock-rate ratio can be estimated:</p>
-<div class="formula">k̂ = (D_B + R_B) / (R_A + D_A)       (anchor rate relative to the device)
+<div class="formula">k̂ = <span class="fr"><span>D_B + R_B</span><span>R_A + D_A</span></span>       (anchor rate relative to the device)
 Slide: (100 + 84) / (115.24 + 60) = 184 / 175.24 = 1.05
 Compensate: R_B/k̂ = 80 ns, D_B/k̂ = 95.24 ns → ToF = (R_A − D_B/k̂)/2 = 10 ns ✓
-DS-TWR from local readings (asymmetric formula): ToF = (R_A·R_B − D_A·D_B) / (R_A + R_B + D_A + D_B)
+DS-TWR from local readings (asymmetric formula): ToF = <span class="fr"><span>R_A·R_B − D_A·D_B</span><span>R_A + R_B + D_A + D_B</span></span>
                                        = (115.24·84 − 60·100) / 359.24 = 10.24 ns → 3.07 m</div>
 <p>The anchor sends a <b>timing report</b> (its D_B = 100 and R_B = 84) after receiving the final, so the <b>device</b> can compute the range.</p>
 <p>Full slide timeline (anchor starts 500 ns ahead and runs 5% fast; the device waits 60 ns before the final):</p>

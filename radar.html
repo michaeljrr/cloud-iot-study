@@ -37,7 +37,7 @@
 </table></div>
 
 <h3 class="toc-item">Range from time of flight</h3>
-<div class="formula">Round-trip path = c·τ   →   target range R = c·τ / 2      (monostatic)
+<div class="formula">Round-trip path = c·τ   →   target range R = <span class="fr"><span>c·τ</span><span>2</span></span>      (monostatic)
 <span class="note">τ found by cross-correlating the echo with the known transmit pattern and taking the first peak above the threshold.</span></div>
 <div class="table-wrap"><table>
 <tr><th>Waveform</th><th>Advantage</th><th>Limitation</th></tr>
@@ -48,9 +48,9 @@
 
 <h3 class="toc-item">Doppler &amp; velocity</h3>
 <div class="formula">f_D = f_echo − f_tx
-Monostatic:  f_D = 2·v / λ          (v = relative velocity toward the radar; approaching → f_D &gt; 0)
-Bistatic:    f_D = (v_Tx + v_Rx) / λ (velocity components toward the Tx and toward the Rx)
-Phase slope: dφ/dt = 2π·f_D   →   v = λ·f_D / 2 = λ·(dφ/dt) / (4π)</div>
+Monostatic:  f_D = <span class="fr"><span>2v</span><span>λ</span></span>          (v = relative velocity toward the radar; approaching → f_D &gt; 0)
+Bistatic:    f_D = <span class="fr"><span>v_Tx + v_Rx</span><span>λ</span></span> (velocity components toward the Tx and toward the Rx)
+Phase slope: dφ/dt = 2π·f_D   →   v = <span class="fr"><span>λ·f_D</span><span>2</span></span> = <span class="fr"><span>λ</span><span>4π</span></span>·<span class="fr"><span>dφ</span><span>dt</span></span></div>
 <ul>
 <li>Measure the relative phase after successive pulses. Its slope over time is proportional to the Doppler shift. <b>Count full turns</b> (unwrap the phase) before fitting, and fit a <b>least-squares line</b> through the noisy phases.</li>
 <li><b>Micro-Doppler</b>: different parts of one target (legs, arms, rotor blades) move at different velocities, which shows up in a <b>spectrogram</b> (Doppler power over time).</li>
@@ -75,8 +75,8 @@ Phase slope: dφ/dt = 2π·f_D   →   v = λ·f_D / 2 = λ·(dφ/dt) / (4π)</d
 <li>Pulse ToF with direct digital matching needs <b>fast sampling</b> of a wideband echo. <b>FMCW</b> compares the echo with the transmitted chirp <b>in analog</b> before sampling, so a <b>narrow-band beat</b> signal can be sampled slowly over a longer sweep.</li>
 <li>Stationary target: the frequency gap (beat) between transmit and echo is caused by the <b>delay</b>. A moving target adds the Doppler shift to the echo frequency.</li>
 </ul>
-<div class="formula">f_tx(t) = f₀ + S·t,   S = B / T_chirp   (Hz per second)
-Beat (transmit − echo): f_b = S·τ − f_D = 2·S·R / c − 2v/λ
+<div class="formula">f_tx(t) = f₀ + S·t,   S = <span class="fr"><span>B</span><span>T_chirp</span></span>   (Hz per second)
+Beat (transmit − echo): f_b = S·τ − f_D = <span class="fr"><span>2SR</span><span>c</span></span> − <span class="fr"><span>2v</span><span>λ</span></span>
 <span class="note">Separate range and motion with repeated chirps: Doppler from the phase change across chirps, then range from the Doppler-corrected beat frequency → a range–velocity map.</span></div>
 
 <h3 class="toc-item">Detection &amp; angle</h3>
@@ -106,8 +106,8 @@ Beat (transmit − echo): f_b = S·τ − f_D = 2·S·R / c − 2v/λ
 
 <h3 class="toc-item">Resolution</h3>
 <p><b>Resolution</b> = the minimum separation at which two nearby targets show up as separate responses. <b>Accuracy</b> = how close one estimate is to its true value. They are different things.</p>
-<div class="formula">Delay resolution   Δτ = 1/B           Range resolution     ΔR = c / (2B)
-Doppler resolution Δf_D = 1/T_obs      Velocity resolution  Δv = λ / (2·T_obs)
+<div class="formula">Delay resolution   Δτ = <span class="fr"><span>1</span><span>B</span></span>           Range resolution     ΔR = <span class="fr"><span>c</span><span>2B</span></span>
+Doppler resolution Δf_D = <span class="fr"><span>1</span><span>T_obs</span></span>      Velocity resolution  Δv = <span class="fr"><span>λ</span><span>2T_obs</span></span>
 <span class="note">Wider bandwidth → finer range. Longer observation time (first to last echo) → finer velocity. E.g. B = 1 GHz → 15 cm; 77 GHz with T = 10 ms → 0.19 m/s.</span></div>
 
 <div class="lab" id="lab-radar">

@@ -238,6 +238,15 @@ body:not([data-page="home"]) > main .content { padding-top: 35px; }
   padding: 10px 14px; border-radius: 4px; margin: 1em 0; overflow-x: auto; white-space: pre-wrap; color: var(--heading);
 }
 .formula .note { font-family: var(--sans); color: var(--muted); font-size: .85em; }
+.formula { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Cambria, Georgia, "Times New Roman", serif; font-size: 1.02rem; line-height: 1.75; }
+.formula code { font-size: .82em; }
+/* written-style maths: subscripts, superscripts, stacked fractions */
+.content sub, .content sup { font-size: .72em; line-height: 0; position: relative; vertical-align: baseline; }
+.content sub { bottom: -.28em; } .content sup { top: -.5em; }
+.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .9em; line-height: 1.15; margin: 0 .12em; }
+.fr > span { padding: 0 .2em; white-space: nowrap; }
+.fr > span:first-child { border-bottom: 1px solid currentColor; }
+.formula .fr { font-size: .92em; }
 
 /* ---------- cards & grids ---------- */
 .cols-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 1em 0; }

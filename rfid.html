@@ -127,10 +127,10 @@ Both are "change what you present to the reader's field" by switching a load. <b
 
 <h3 class="toc-item">How many slots? Slot efficiency</h3>
 <p>Slot allocation balances <b>collisions</b> (too few slots) against <b>empty slots</b> (too many). Model: <b>N</b> tags and <b>K</b> slots, each tag picks one slot independently and uniformly. <b>Slot efficiency E</b> = the expected fraction of slots with <b>exactly one</b> reply.</p>
-<div class="formula">Step 1  p = 1/K                         (a given tag picks a given slot)
+<div class="formula">Step 1  p = <span class="fr"><span>1</span><span>K</span></span>                         (a given tag picks a given slot)
 Step 2  E = N · p · (1 − p)^(N−1)       (exactly one of N tags picks it)
-Step 3  dE/dp = N(1 − p)^(N−2) (1 − Np) = 0   →   p = 1/N,  K = N
-Step 4  E(K = N) = (1 − 1/N)^(N−1)   →   1/e ≈ 0.368 as N → ∞</div>
+Step 3  <span class="fr"><span>dE</span><span>dp</span></span> = N(1 − p)^(N−2) (1 − Np) = 0   →   p = <span class="fr"><span>1</span><span>N</span></span>,  K = N
+Step 4  E(K = N) = (1 − <span class="fr"><span>1</span><span>N</span></span>)^(N−1)   →   1/e ≈ 0.368 as N → ∞</div>
 <div class="callout exam"><span class="label">Slide example: 4 tags, 4 slots (Q = 2)</span>
 For slot 2, "only tag C replies" = (1/4) × (3/4)³. Any one of the 4 tags could be the one, so <b>E = 4 × (1/4) × (3/4)³ = (3/4)³ ≈ 0.422</b>.<br>
 The illustrated round (A+B collide, C success, empty, D success) had 2 of 4 = <b>50%</b>. The model's 42.2% is the <b>average</b> over many rounds.</div>

@@ -58,8 +58,8 @@ D -65 -70</textarea></label>
 <p><b>Localisation as estimation</b>: known = anchor positions + measured signals; unknown = device position. Measurement = model + noise, e.g. <b>z = ‖p − a‖ + n</b>. Noisy circles <b>don't meet at one point</b>, so pick the position with the smallest mismatch score.</p>
 
 <h3 class="toc-item">RSSI model</h3>
-<div class="formula">Received power ∝ 1/dⁿ   →   RSSI(d) = P₀ − 10·n·log₁₀(d / d₀)   [dBm]
-d = d₀ · 10^((P₀ − RSSI) / (10n))
+<div class="formula">Received power ∝ 1/dⁿ   →   RSSI(d) = P₀ − 10·n·log₁₀<span class="fr"><span>d</span><span>d₀</span></span>   [dBm]
+d = d₀ · 10<sup><span class="fr"><span>P₀ − RSSI</span><span>10n</span></span></sup>
 <span class="note">P₀ = reference RSSI at d₀ (often 1 m), n = path-loss exponent (2 in free space, 2.7–4 indoors)</span></div>
 <ul>
 <li><b>Con 1</b>: RSSI falls logarithmically, so at large distances a <b>small change in power gives a large change in estimated distance</b>.</li>
@@ -88,7 +88,7 @@ d = d₀ · 10^((P₀ − RSSI) / (10n))
 <h3 class="toc-item">TDoA &amp; hyperbolas</h3>
 <p>The device's time offset makes absolute ToFs unreliable, but the <b>difference</b> of arrival times at two synchronised anchors cancels the unknown transmit time: Δd = c·Δt. The points with constant |d<sub>A</sub> − d<sub>B</sub>| form a <b>hyperbola</b> with foci at the anchors. Δd = 0 gives the <b>perpendicular bisector</b>.</p>
 <div class="formula">Beacons A = (−L, 0), B = (L, 0). If d_A − d_B = a with 0 &lt; a &lt; 2L:
-    x² / (a/2)²  −  y² / (L² − (a/2)²)  =  1,     keep the branch x &gt; 0 (closer to B)
+    <span class="fr"><span>x²</span><span>(a/2)²</span></span>  −  <span class="fr"><span>y²</span><span>L² − (a/2)²</span></span>  =  1,     keep the branch x &gt; 0 (closer to B)
 <span class="note">A 3 m path difference ≈ 10 ns. Two hyperbolas (three anchors) intersect at the position.</span></div>
 <div class="lab" id="lab-tdoa">
   <div class="lab-title">TDoA hyperbola</div>
@@ -109,7 +109,7 @@ d = d₀ · 10^((P₀ − RSSI) / (10n))
 <li><b>Far field</b>: incoming wavefronts are parallel. <b>Broadside</b> is the direction perpendicular to the array.</li>
 <li>Antenna m (spacing d) receives an <b>extra path</b> of m·d·sin θ, which is a <b>phase shift</b> of −2π·m·d·sin θ / λ.</li>
 </ul>
-<div class="formula">a(θ) = [1, e^(−jψ), e^(−j2ψ), …, e^(−j(N−1)ψ)]ᵀ,   ψ = 2π d sin θ / λ
+<div class="formula">a(θ) = [1, e^(−jψ), e^(−j2ψ), …, e^(−j(N−1)ψ)]ᵀ,   ψ = <span class="fr"><span>2π d sin θ</span><span>λ</span></span>
 <span class="note">Each entry has magnitude 1; only the phase changes. Slide example: extra path λ/4 per antenna → phases 0°, −90°, −180°, −270° → entries 1, −j, −1, j (d = λ/2 → sin θ = 1/2 → θ = 30°)</span></div>
 <p><b>Beamforming AoA estimation</b>: for each test angle θ, weight the antenna signals by the conjugate steering vector and sum: y(θ) = a(θ)ᴴ·x. The output power |y(θ)|² peaks at the true arrival angle. Steps: (1) build an angle grid, (2) choose the weights z for each angle, (3) evaluate the power and pick the maximum.</p>
 <div class="lab" id="lab-aoa">
@@ -186,8 +186,8 @@ d = d₀ · 10^((P₀ − RSSI) / (10n))
 <li><b>Likelihood</b> of candidate p = PDF evaluated at its residual. <b>Joint likelihood</b> (independent errors) = the <b>product</b>, e.g. 0.8 × 0.6 = 0.48 vs 0.5 × 0.7 = 0.35, so pick the first.</li>
 <li><b>NLL</b> = −ln L turns products into sums and avoids underflow (−ln 0.48 = 0.734, −ln 0.35 = 1.050). <b>ML estimate</b> = argmax L = argmin NLL.</li>
 </ol>
-<div class="formula">Gaussian errors:  NLL(p) = const + ½ Σᵢ ((zᵢ − hᵢ(p)) / σᵢ)²
-⇒ ML = <b>weighted least squares</b>  J(p) = Σᵢ ((zᵢ − hᵢ(p)) / σᵢ)²
+<div class="formula">Gaussian errors:  NLL(p) = const + ½ Σᵢ (<span class="fr"><span>zᵢ − hᵢ(p)</span><span>σᵢ</span></span>)²
+⇒ ML = <b>weighted least squares</b>  J(p) = Σᵢ (<span class="fr"><span>zᵢ − hᵢ(p)</span><span>σᵢ</span></span>)²
 <span class="note">Equal σ for all sensors → ordinary least squares. More precise sensors (small σ) get more influence.</span></div>
 
 <div class="lab" id="lab-ls">

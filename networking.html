@@ -155,7 +155,7 @@ Hop model: f_next = (f_current + hop) mod 37      e.g. (35 + 5) mod 37 = 3
 <tr><td>Handle Value Notification</td><td>0x1B</td><td><code>1B 02 80 00 48</code></td><td>Handle 0x8002, flags 0x00 (8-bit HR), 0x48 = 72 bpm</td></tr>
 </table></div>
 <div class="formula">L2CAP frame = Length (2 B, LE) + CID (2 B, LE) + payload
-Notification above → 05 00 04 00 1B 02 80 00 48       (length 5, CID 0x0004 → ATT)
+Notification above → <code>05 00 04 00 1B 02 80 00 48</code>       (length 5, CID 0x0004 → ATT)
 <span class="note">Path of one reading: ATT notification → L2CAP adds CID → HCI → controller → radio → phone controller → HCI → L2CAP reads CID → ATT → app shows 72 bpm.</span></div>
 <div class="lab" id="lab-att">
   <div class="lab-title">ATT / L2CAP packet builder &amp; decoder</div>
@@ -188,8 +188,8 @@ Notification above → 05 00 04 00 1B 02 80 00 48       (length 5, CID 0x0004 �
 <li>Strategy: <b>low peak current</b>, <b>small packets</b>, and a <b>minimal duty cycle</b> while still meeting latency needs. TX and RX draw much more current than sleep.</li>
 <li><b>TI CC2541</b> (AN092): connection interval <b>7.5 ms – 4 s in 1.25 ms steps</b>. Power modes: <b>PM1 270 µA</b> (4 µs wake-up), <b>PM2 1 µA</b> (sleep timer), <b>PM3 0.5 µA</b> (external wake). Supply 2.0–3.6 V. In one connection event, stages 4 and 6 are RX and TX.</li>
 </ul>
-<div class="formula">Average current  I_avg = (I_active·t_active + I_sleep·(T_int − t_active)) / T_int
-Duty cycle = t_active / T_int        Battery life ≈ capacity (mAh) / I_avg (mA)  hours
+<div class="formula">Average current  I_avg = <span class="fr"><span>I_active·t_active + I_sleep·(T_int − t_active)</span><span>T_int</span></span>
+Duty cycle = <span class="fr"><span>t_active</span><span>T_int</span></span>        Battery life ≈ <span class="fr"><span>capacity (mAh)</span><span>I_avg (mA)</span></span>  hours
 <span class="note">Energy = V·I·t. Longer connection interval → lower I_avg but higher latency.</span></div>
 <div class="lab" id="lab-batt">
   <div class="lab-title">BLE battery-life calculator</div>
@@ -261,9 +261,9 @@ C D 1</textarea>
 <tr><td>4 · ETX</td><td>Σ 1/(d_f·d_r)</td><td>1/1 + 1/0.5 = <b>3.00</b> vs 1/0.51 + 1/0.51 = <b>3.92</b> attempts → <b>A–B–C</b>. Throughput 1/ETX = 0.333 vs 0.255 packets/slot</td></tr>
 <tr><td>5 · ETT</td><td>Σ ETX·S/B</td><td>20-byte packet (160 bit): 80/1.00 + 32/0.50 = <b>144 µs</b> vs 40/0.51 + 8/0.51 = <b>94.1 µs</b> → <b>A–D–C</b></td></tr>
 </table></div>
-<div class="formula">Link ETX = 1 / (d_f × d_r)      d_f = data delivery ratio, d_r = ACK delivery ratio
-Route ETX = Σ link ETX         Route throughput ≈ 1 / route ETX  packets per slot
-Link ETT = ETX × S / B          S = packet size (bits), B = link bit rate (bit/s);  route ETT = Σ link ETT
+<div class="formula">Link ETX = <span class="fr"><span>1</span><span>d_f × d_r</span></span>      d_f = data delivery ratio, d_r = ACK delivery ratio
+Route ETX = Σ link ETX         Route throughput ≈ <span class="fr"><span>1</span><span>route ETX</span></span>  packets per slot
+Link ETT = ETX × <span class="fr"><span>S</span><span>B</span></span>          S = packet size (bits), B = link bit rate (bit/s);  route ETT = Σ link ETT
 <span class="note">ETX captures loss and asymmetry but not bit rate, packet size or spatial reuse (distant links can transmit together). Delivery varies with interference, time and load. "A–B–C needs fewer attempts. A–D–C uses less airtime."</span></div>
 <div class="lab" id="lab-route">
   <div class="lab-title">Route metric comparator</div>

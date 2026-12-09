@@ -537,7 +537,68 @@
       h('button', { class: 'btn secondary', style: 'margin-top:8px', onclick: () => matchGame(container, cfg) }, 'Reset'));
   }
 
-  window.CIOT = { PAGES, TOPIC_IDS, store, $, $$, h, s, fmt, fmtSI, rand, randint, choice, shuffle, gauss, mulberry32, seededGauss, linfit, toBin, hex2, cssVar, color, plot, wave, heatmap, onRender, remember, num, bind, matchGame, C: 3e8 };
+  // ---------- math typesetting: f_D → f<sub>D</sub>, 10^(x) → 10<sup>x</sup> ----------
+  // Runs over text nodes in .content (and anything added later: labs, quiz, flashcards).
+  // Skips code/pre/inputs/SVG and anything inside .no-math.
+  const MATH_SKIP = 'code, pre, kbd, script, style, textarea, input, select, option, svg, .no-math';
+  // base = 1–2 letters / Greek, or a word like argmin/Σ; not preceded by a letter or _ (a digit is fine: 2T_obs)
+  const SUB_RE = /(^|[^A-Za-z_Ͱ-Ͽ])((?:argmin|argmax|min|max|[A-Za-zͰ-Ͽ∑Δ]{1,2})['̂̃]?)_(\{[^}]+\}|[A-Za-z0-9Ͱ-Ͽ]+(?:,[a-z]+)?)/g;
+  function supEnd(t, i) { // t[i] === '^' → index after the exponent, or -1
+    const c = t[i + 1];
+    if (c === '(' || c === '{') {
+      const close = c === '(' ? ')' : '}'; let depth = 0;
+      for (let j = i + 1; j < t.length; j++) { if (t[j] === c) depth++; else if (t[j] === close && --depth === 0) return j + 1; }
+      return -1;
+    }
+    const m = /^[−-]?[A-Za-z0-9.Ͱ-Ͽ]+/.exec(t.slice(i + 1));
+    return m ? i + 1 + m[0].replace(/\.$/, '').length : -1;
+  }
+  function mathHTML(t) {
+    const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let out = '', i = 0;
+    while (i < t.length) {
+      const k = t.indexOf('^', i);
+      if (k < 0) { out += subs(esc(t.slice(i))); break; }
+      const e = supEnd(t, k);
+      if (e < 0) { out += subs(esc(t.slice(i, k + 1))); i = k + 1; continue; }
+      let inner = t.slice(k + 1, e);
+      if (/^[({]/.test(inner)) inner = inner.slice(1, -1);
+      out += subs(esc(t.slice(i, k))) + '<sup>' + mathHTML(inner) + '</sup>';
+      i = e;
+    }
+    return out;
+  }
+  function subs(x) { return x.replace(SUB_RE, (_, pre, base, sb) => pre + base + '<sub>' + sb.replace(/^\{|\}$/g, '') + '</sub>'); }
+  function typeset(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { root = root.parentNode; if (!root) return; }
+    if (root.nodeType !== 1 || root.closest(MATH_SKIP)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => (/[_^]/.test(n.nodeValue) && !n.parentNode.closest(MATH_SKIP)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+    });
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      const html = mathHTML(n.nodeValue);
+      if (html === n.nodeValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')) continue;
+      const tpl = document.createElement('template'); tpl.innerHTML = html;
+      n.replaceWith(tpl.content);
+    }
+  }
+  function startTypesetting() {
+    const root = document.querySelector('.content') || document.querySelector('main');
+    if (!root) return;
+    typeset(root);
+    new MutationObserver(muts => {
+      for (const m of muts) {
+        if (m.type === 'characterData') typeset(m.target);
+        else m.addedNodes.forEach(typeset);
+      }
+    }).observe(root, { childList: true, subtree: true, characterData: true });
+  }
+
+  window.CIOT = { PAGES, TOPIC_IDS, store, $, $$, h, s, fmt, fmtSI, rand, randint, choice, shuffle, gauss, mulberry32, seededGauss, linfit, toBin, hex2, cssVar, color, plot, wave, heatmap, onRender, remember, num, bind, matchGame, typeset, C: 3e8 };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startTypesetting);
+  else startTypesetting();
 
   // core.js is loaded after </main>, so the content is already parsed: build the chrome now to avoid a flash of unstyled layout
   if (document.querySelector('main')) buildChrome();

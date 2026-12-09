@@ -50,8 +50,8 @@
 <li><b>Tooling</b>: TensorFlow Lite for Microcontrollers / LiteRT, Edge Impulse, ESP-DL, CMSIS-NN, ONNX Runtime. Hardware accelerators: NPUs (e.g. Arm Ethos-U), the ESP32-S3 vector extensions, Google Coral Edge TPU.</li>
 <li><b>Split computing</b>: run the first layers on the device and send compact features to the edge or cloud for the rest.</li>
 </ul>
-<div class="formula">Symmetric int8 quantisation:  scale = max|w| / 127,   q = round(w / scale),   ŵ = q · scale
-Model size ≈ #params × bits / 8   bytes      (+ activations' peak RAM)</div>
+<div class="formula">Symmetric int8 quantisation:  scale = <span class="fr"><span>max|w|</span><span>127</span></span>,   q = round(<span class="fr"><span>w</span><span>scale</span></span>),   ŵ = q · scale
+Model size ≈ <span class="fr"><span>#params × bits</span><span>8</span></span>   bytes      (+ activations' peak RAM)</div>
 <div class="lab" id="lab-q">
   <div class="lab-title">Quantisation: size vs error</div>
   <div class="controls">
@@ -120,7 +120,7 @@ Model size ≈ #params × bits / 8   bytes      (+ activations' peak RAM)</div>
 <h2 id="kalman">Kalman filter (1-D)</h2>
 <p>The complementary filter in L4 blends a gyro-integrated angle (good short-term, drifts) with an accelerometer angle (noisy, but no drift) using a fixed α. A <b>Kalman filter</b> chooses the blend weight from the noise statistics and tracks its own uncertainty P.</p>
 <div class="formula">Predict:  x⁻ = x + ω_gyro·Δt          P⁻ = P + Q          (Q = gyro noise variance × Δt²)
-Update:   K = P⁻ / (P⁻ + R)            x = x⁻ + K·(z_accel − x⁻)        P = (1 − K)·P⁻
+Update:   K = <span class="fr"><span>P⁻</span><span>P⁻ + R</span></span>            x = x⁻ + K·(z_accel − x⁻)        P = (1 − K)·P⁻
 <span class="note">With constant Q and R, K converges to a steady value K∞. The filter then <b>is</b> a complementary filter with α = 1 − K∞. A 2-state version (angle, gyro bias) also learns the bias, as in the classic "Kalman for IMU" code.</span></div>
 <div class="lab" id="lab-kf">
   <div class="lab-title">Kalman vs complementary vs raw sensors</div>

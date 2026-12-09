@@ -137,10 +137,10 @@ Battery energy (Wh) = voltage (V) × capacity (Ah)</div>
 <li><b>Scale</b>: the gap between adjacent represented values, <b>a ÷ 127</b>.</li>
 <li><b>Zero point</b>: the integer code for real zero (0 in this symmetric example).</li>
 </ul>
-<div class="formula">scale = a / 127          (a = max |w|)
-code  = round(w / scale) + zero point
+<div class="formula">scale = <span class="fr"><span>a</span><span>127</span></span>          (a = max |w|)
+code  = round(<span class="fr"><span>w</span><span>scale</span></span>) + zero point
 ŵ     = (code − zero point) × scale
-size  = #weights × bits / 8   bytes          (FP32: 4 B each, int8: 1 B each)</div>
+size  = <span class="fr"><span>#weights × bits</span><span>8</span></span>   bytes          (FP32: 4 B each, int8: 1 B each)</div>
 <div class="callout exam"><span class="label">Slide example</span>
 Scale 0.01, zero point 0. FP32 weight <b>0.063</b> → 0.063 ÷ 0.01 = 6.3 → round → code <b>6</b> → approx. weight 6 × 0.01 = <b>0.060</b>. Absolute error = |0.063 − 0.060| = <b>0.003</b>.<br>
 100,000 weights: <b>400 kB</b> in FP32, <b>100 kB</b> in int8, before scale and metadata overhead.</div>
@@ -294,7 +294,7 @@ Original dense layer: 3 outputs × 4 inputs = <b>12 weights</b>. Remove one outp
 
 <h3 class="toc-item">Federated averaging (FedAvg)</h3>
 <p>FedAvg combines <b>corresponding model weights</b>. Clients with more training examples contribute more to the average.</p>
-<div class="formula">w_shared = Σ_k (n_k / n) · w_k          n = Σ_k n_k
+<div class="formula">w_shared = Σ_k <span class="fr"><span>n_k</span><span>n</span></span> · w_k          n = Σ_k n_k
 Slide: client A has 20 windows, client B has 80 → A contributes 20%, B 80%
        w_shared = 0.2 · w_A + 0.8 · w_B</div>
 
